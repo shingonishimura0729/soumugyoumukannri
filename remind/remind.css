@@ -89,20 +89,26 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .chk1 .l1 { display: flex; align-items: center; gap: 5px; }
 .chk1 .l1 input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; }
 .chk1 .q { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-all; cursor: pointer; }
-.chk1 .chip { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  height: 40px; padding: 0 6px; border-radius: 8px; border: 1px dashed #b9b9b9; background: #fff; color: #777; cursor: pointer; font-weight: 400; line-height: 1.15; }
-.chk1 .chip .cl { font-size: 10px; color: #888; }
-.chk1 .chip .cv { font-size: 13px; white-space: nowrap; }
-.chk1 .dt { width: 66px; }
-.chk1 .dt.set { border: 1px solid var(--green); background: var(--pale); color: var(--dark); }
-.chk1 .dt.set .cv { font-weight: 700; }
+/* 札：実線の枠＋小さな絵（日付＝カレンダー・ひとこと＝吹き出し）。未入力は薄い灰、入力済みは日付＝緑・ひとこと＝黄 */
+.chk1 .chip { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  height: 42px; padding: 0 6px; border-radius: 9px; border: 1px solid #d3d7c9; background: #f4f5f0; color: #6b7060;
+  box-shadow: 0 1px 2px rgba(0,0,0,.06); cursor: pointer; font-weight: 400; line-height: 1.1; }
+.chk1 .chip .cl { display: inline-flex; white-space: nowrap; align-items: center; gap: 2px; font-size: 10px; color: #8a8f7d; }
+.chk1 .chip .cl::before { content: ""; width: 11px; height: 11px; background: currentColor;
+  -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+.chk1 .dt { width: 66px; --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.chk1 .nt { width: 62px; --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H10l-5 4v-4H4z'/%3E%3C/svg%3E"); }
+.chk1 .chip .cv { font-size: 13px; white-space: nowrap; color: #5a5f4f; }
+.chk1 .dt.set { border-color: #9fae78; background: #eef2e2; }
+.chk1 .dt.set .cl { color: var(--green); }
+.chk1 .dt.set .cv { color: var(--dark); font-weight: 700; }
 .chk1 .dt input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; margin: 0; font-size: 16px; cursor: pointer; }
-.chk1 .nt { width: 52px; }
-.chk1 .nt.set { border: 1px solid #d8b84a; background: #fff8e5; color: #7a5b00; }
-.chk1 .nt.set .cv { font-weight: 700; }
-.chk1 .nt.on { border: 1px solid #d8b84a; background: #d8b84a; color: #fff; }
-.chk1 .nt.on .cl { color: #fff; }
-.chk1 .sv { flex: none; height: 40px; padding: 0 9px; font-size: 14px; }
+.chk1 .nt.set { border-color: #e2c86e; background: #fff6dc; }
+.chk1 .nt.set .cl { color: #a07c10; }
+.chk1 .nt.set .cv { color: #7a5b00; font-weight: 700; }
+.chk1 .nt.on { border-color: #c9a227; background: #c9a227; }
+.chk1 .nt.on .cl, .chk1 .nt.on .cv { color: #fff; }
+.chk1 .sv { flex: none; height: 42px; padding: 0 9px; font-size: 14px; border-radius: 9px; }
 .chk1 .l2 { margin: 6px 0 2px 27px; }
-.chk1 .l2 input { width: 100%; padding: 6px 8px; border-color: #d8b84a; background: #fffdf5; }
+.chk1 .l2 input { width: 100%; padding: 7px 9px; border: 1px solid #e2c86e; background: #fffdf5; border-radius: 9px; }
 .chk1.ok .q { color: #999; text-decoration: line-through; }

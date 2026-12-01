@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>リマインド</title>
-<link rel="stylesheet" href="remind.css?v=5">
+<link rel="stylesheet" href="remind.css?v=6">
 </head>
 <body>
 <header>
@@ -81,9 +81,9 @@ function render() {
       <div class="l1">
         <input type="checkbox" data-kind="checks" data-i="${i}" ${c.done ? "checked" : ""} aria-label="済">
         <span class="q" data-open="${i}">${esc(c.q)}</span>
-        <label class="chip dt ${d.date ? "set" : ""}"><span class="cl">日付</span><span class="cv" data-dv="${i}">${d.date ? shortDate(d.date) : "未定"}</span>
+        <label class="chip dt ${d.date ? "set" : ""}"><span class="cl">日付</span><span class="cv" data-dv="${i}">${d.date ? shortDate(d.date) : "選ぶ"}</span>
           <input type="date" data-date="${i}" value="${esc(d.date)}" aria-label="日付"></label>
-        <button type="button" class="chip nt ${d.note ? "set" : ""} ${op ? "on" : ""}" data-open="${i}"><span class="cl">ひとこと</span><span class="cv">${op ? "閉じる" : d.note ? "あり" : "＋"}</span></button>
+        <button type="button" class="chip nt ${d.note ? "set" : ""} ${op ? "on" : ""}" data-open="${i}"><span class="cl">ひとこと</span><span class="cv">${op ? "閉じる" : d.note ? "あり" : "書く"}</span></button>
         <button class="primary sv" data-save="${i}">保存</button>
       </div>
       <div class="l2" ${op ? "" : "hidden"}>
@@ -144,7 +144,7 @@ function onAnswerInput(e) {
   if (el.dataset.date !== undefined) {
     drafts[i].date = el.value;
     const chip = el.closest(".chip");   // 札の表示もすぐ変える
-    chip.querySelector(".cv").textContent = el.value ? shortDate(el.value) : "未定";
+    chip.querySelector(".cv").textContent = el.value ? shortDate(el.value) : "選ぶ";
     chip.classList.toggle("set", !!el.value);
   } else drafts[i].note = el.value;
 }
@@ -164,7 +164,7 @@ $("checks").addEventListener("click", async (e) => {
     l2.hidden = !op;
     nt.classList.toggle("on", op);
     nt.classList.toggle("set", has);
-    nt.querySelector(".cv").textContent = op ? "閉じる" : has ? "あり" : "＋";
+    nt.querySelector(".cv").textContent = op ? "閉じる" : has ? "あり" : "書く";
     if (op) inp.focus();
     return;
   }
