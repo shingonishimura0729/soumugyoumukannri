@@ -1,0 +1,1222 @@
+<!doctype html>
+<html lang="ja">
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>着工枠ボード</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
+<style>
+/* レイアウト：1列の縦スクロール。上から「今の状況」→「担当者と枠」→「月ごとの帯」→「担当者ごとの表」 */
+:root {
+  --bg: #f6f8f6;
+  --card: #ffffff;
+  --fg: #1b2420;
+  --muted: #6c7772;
+  --line: #dde3df;
+  --line-strong: #c3cdc7;
+  --ok: #2f6b4f;        /* 受注済み */
+  --soft: #c3dccd;      /* 見込み（まだ分からない） */
+  --maybe: #6ba586;     /* 見込みのうち、決まりそうな分 */
+  --over: #a8392a;      /* 枠オーバー */
+  --warn: #9a6a12;      /* 枠ぎりぎり */
+  --today: #1f5f7a;
+  --disp: "Zen Kaku Gothic New", "Noto Sans JP", system-ui, sans-serif;
+  --body: "Noto Sans JP", system-ui, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #121715; --card: #1a211e; --fg: #e7ece9; --muted: #95a09a;
+    --line: #28302c; --line-strong: #3a443f;
+    --ok: #5fa883; --soft: #2e4a3e; --maybe: #44785f; --over: #e0796a; --warn: #d2a24a; --today: #6fb4d2;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #121715; --card: #1a211e; --fg: #e7ece9; --muted: #95a09a;
+  --line: #28302c; --line-strong: #3a443f;
+  --ok: #5fa883; --soft: #2e4a3e; --maybe: #44785f; --over: #e0796a; --warn: #d2a24a; --today: #6fb4d2;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box }
+body {
+  background: var(--bg); color: var(--fg);
+  font-family: var(--body); font-size: 15px; line-height: 1.65;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+  padding-block: 0 56px;
+  -webkit-text-size-adjust: 100%;
+}
+.wrap { max-width: 920px; margin: 0 auto; display: flex; flex-direction: column; gap: 28px }
+h1, h2, h3 { font-family: var(--disp); margin: 0; text-wrap: balance }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: .01em }
+h2 { font-size: 18px; font-weight: 700 }
+h3 { font-size: 15px; font-weight: 700 }
+p { margin: 0 }
+.num { font-variant-numeric: tabular-nums }
+
+/* 見出し */
+header { padding-block: 26px 4px; border-bottom: 1px solid var(--line) }
+.sub { color: var(--muted); font-size: 13px; margin-top: 6px }
+
+section { display: flex; flex-direction: column; gap: 14px }
+
+/* 画面の幅ごとの組み方。狭いうちは縦一列のまま */
+.cols { display: flex; flex-direction: column; gap: 28px }
+.detail-col { display: none }
+/* 画面に残す（スクロールしても付いてくる）のは、横に並べているときだけ */
+@media (min-width: 900px) {
+  .sticky-col { position: sticky; top: 18px; max-height: calc(100vh - 36px); overflow: auto; overscroll-behavior: contain }
+}
+
+@media (min-width: 900px) {
+  /* 中くらいの画面：左に枠の設定、右に月ごとの一覧 */
+  body {
+    padding-left: max(24px, env(safe-area-inset-left, 0px));
+    padding-right: max(24px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: 1200px }
+  .cols { display: grid; grid-template-columns: 340px minmax(0, 1fr); gap: 30px; align-items: start }
+  .m { grid-template-columns: 76px 1fr 110px }
+}
+
+@media (min-width: 1360px) {
+  /* 広い画面：左＝枠の設定、中＝月ごとの一覧、右＝選んだ月のお客様。横幅を使い切る */
+  body {
+    padding-left: max(32px, env(safe-area-inset-left, 0px));
+    padding-right: max(32px, env(safe-area-inset-right, 0px));
+  }
+  .wrap { max-width: none }
+  .cols { grid-template-columns: 350px minmax(400px, 1fr) minmax(420px, 1.05fr); gap: 32px }
+  .detail-col { display: flex }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) }
+  /* 右の欄の中は、幅に合わせてお客様を何列かに分ける */
+  .detail .list { display: grid; grid-template-columns: repeat(auto-fill, minmax(270px, 1fr)); gap: 8px }
+  .detail { border-color: var(--line); padding: 0; background: transparent }
+  .detail-head { padding: 0 2px }
+}
+.lead { color: var(--muted); font-size: 13px }
+
+/* 今の状況のタイル */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px }
+.tile { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0 }
+.tile .k { font-size: 12px; color: var(--muted); letter-spacing: .04em }
+.tile .v { font-family: var(--disp); font-size: 30px; font-weight: 700; line-height: 1.2; font-variant-numeric: tabular-nums }
+.tile .u { font-size: 13px; font-weight: 500; color: var(--muted); margin-left: 3px }
+.tile.alert { border-color: var(--over) }
+.tile.alert .v { color: var(--over) }
+
+/* 枠の設定 */
+.waku { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 16px }
+.waku-row { display: flex; flex-wrap: wrap; gap: 14px; align-items: flex-end }
+.field { display: flex; flex-direction: column; gap: 5px; min-width: 0 }
+.field label { font-size: 13px; color: var(--muted) }
+.field input {
+  width: 92px; padding: 9px 11px; font-size: 17px; font-family: var(--body);
+  font-variant-numeric: tabular-nums;
+  background: var(--bg); color: var(--fg);
+  border: 1px solid var(--line-strong); border-radius: 6px;
+}
+.field input:focus-visible { outline: 2px solid var(--today); outline-offset: 1px }
+.waku-total { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 14px }
+.waku-total b { font-family: var(--disp); font-size: 19px; font-variant-numeric: tabular-nums }
+
+/* 月の帯 */
+.months { display: flex; flex-direction: column; gap: 2px }
+.m {
+  display: grid; grid-template-columns: 62px 1fr 76px; gap: 10px; align-items: center;
+  padding: 7px 8px; border-radius: 6px;
+}
+.m.now { background: color-mix(in srgb, var(--today) 10%, transparent) }
+.m-label { font-size: 13px; font-variant-numeric: tabular-nums; color: var(--muted); white-space: nowrap }
+.m.now .m-label { color: var(--today); font-weight: 700 }
+.bar { position: relative; height: 26px; background: color-mix(in srgb, var(--line) 55%, transparent); border-radius: 3px; overflow: visible }
+.seg { position: absolute; top: 0; bottom: 0; border-radius: 2px }
+.seg.ok { left: 0; background: var(--ok) }
+.seg.soft { background: var(--soft) }
+.limit { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--fg); opacity: .65 }
+.m-count { font-size: 13px; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap }
+.m-count .over { color: var(--over); font-weight: 700 }
+.m-count .slash { color: var(--muted) }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); align-items: center }
+.sw { display: inline-block; width: 13px; height: 13px; border-radius: 2px; vertical-align: -2px; margin-right: 5px }
+
+/* 担当者ごとの表 */
+.tablewrap { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--card) }
+table { border-collapse: collapse; width: 100%; font-size: 14px }
+th, td { padding: 8px 10px; text-align: center; border-bottom: 1px solid var(--line); white-space: nowrap }
+/* 担当者ごとの区切りの縦線 */
+th:not(:last-child), td:not(:last-child) { border-right: 1px solid var(--line) }
+th { font-family: var(--disp); font-weight: 700; font-size: 13px; background: color-mix(in srgb, var(--line) 35%, transparent) }
+td:first-child, th:first-child { text-align: left; font-variant-numeric: tabular-nums }
+tbody tr:last-child td { border-bottom: 0 }
+td.cell { font-variant-numeric: tabular-nums }
+/* 月の区切りははっきり太く */
+#byPlanner thead th { border-bottom: 2px solid var(--line-strong) }
+#byPlanner tbody td { border-bottom: 2px solid var(--line-strong) }
+#byPlanner tbody tr:last-child td { border-bottom: 0 }
+/* 合計の列は色を変えて見分けやすく */
+#byPlanner thead th:last-child { background: color-mix(in srgb, var(--line) 50%, transparent) }
+/* 枠超えの赤・いっぱいの黄色が勝つように、ここは弱い書き方にしておく */
+td.cell.sum { background: color-mix(in srgb, var(--line) 50%, transparent) }
+#byPlanner thead th:last-child,
+#byPlanner td.cell.sum { border-left: 2px solid var(--line-strong) }
+td.cell.over { background: color-mix(in srgb, var(--over) 18%, transparent); color: var(--over); font-weight: 700 }
+td.cell.full { background: color-mix(in srgb, var(--warn) 16%, transparent); color: var(--warn); font-weight: 700 }
+td.cell .mikomi { color: var(--muted); font-size: 12px }
+tr.now td { background: color-mix(in srgb, var(--today) 8%, transparent) }
+
+/* しぼりこみ */
+.chips { display: flex; flex-wrap: wrap; gap: 7px }
+.chip {
+  font-family: var(--body); font-size: 13px; padding: 7px 13px; border-radius: 999px;
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--fg); cursor: pointer;
+}
+.chip[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: var(--card); font-weight: 500 }
+.chip:focus-visible { outline: 2px solid var(--today); outline-offset: 2px }
+
+/* お客様の一覧 */
+.list { display: flex; flex-direction: column; gap: 8px }
+.row {
+  background: var(--card); border: 1px solid var(--line); border-left: 4px solid var(--line-strong);
+  border-radius: 6px; padding: 11px 14px;
+  display: grid; grid-template-columns: 1fr auto; gap: 4px 12px; align-items: baseline;
+}
+.row.s2 { border-left-color: var(--soft) }
+.row.s3 { border-left-color: var(--ok) }
+.row.s4 { border-left-color: var(--warn) }
+.row .nm { font-weight: 500; min-width: 0; overflow-wrap: anywhere }
+.row .dt { font-size: 13px; font-variant-numeric: tabular-nums; white-space: nowrap; text-align: right }
+.row .meta { grid-column: 1 / -1; font-size: 12px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 10px }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: 999px; border: 1px solid currentColor; white-space: nowrap }
+.b2 { color: var(--muted) } .b3 { color: var(--ok) } .b4 { color: var(--warn) } .b1 { color: var(--today) }
+.empty { color: var(--muted); font-size: 14px; padding: 18px 4px }
+
+footer { border-top: 1px solid var(--line); padding-top: 16px; color: var(--muted); font-size: 12px; display: flex; flex-direction: column; gap: 6px }
+
+@media (max-width: 460px) {
+  .m { grid-template-columns: 54px 1fr 66px; gap: 7px; padding: 6px 2px }
+  .m-label, .m-count { font-size: 12px }
+  .tile .v { font-size: 26px }
+}
+
+/* 担当者の編集 */
+.staff-head { display: grid; grid-template-columns: 1fr 72px 78px 44px; gap: 8px; font-size: 12px; color: var(--muted); padding-bottom: 6px; border-bottom: 1px solid var(--line); line-height: 1.35 }
+.staff-head span:nth-child(2), .staff-head span:nth-child(3) { text-align: center }
+/* 6人までは全部見える高さ。増えたらこの中でスクロールする */
+.staff-list {
+  display: flex; flex-direction: column; gap: 8px; margin-top: 10px;
+  max-height: 288px; overflow-y: auto; overscroll-behavior: contain; padding-right: 2px;
+}
+.staff-row { display: grid; grid-template-columns: 1fr 72px 78px 44px; gap: 8px; align-items: center }
+.staff-row input {
+  padding: 9px 11px; font-size: 16px; font-family: var(--body); width: 100%;
+  background: var(--bg); color: var(--fg);
+  border: 1px solid var(--line-strong); border-radius: 6px;
+}
+.staff-row input[type="number"] { text-align: center; font-variant-numeric: tabular-nums }
+.staff-row input:focus-visible { outline: 2px solid var(--today); outline-offset: 1px }
+.iconbtn {
+  width: 40px; height: 40px; border-radius: 6px; cursor: pointer; font-size: 17px; line-height: 1;
+  border: 1px solid var(--line-strong); background: var(--card); color: var(--muted); font-family: var(--body);
+}
+.iconbtn:hover { color: var(--over); border-color: var(--over) }
+.iconbtn:focus-visible { outline: 2px solid var(--today); outline-offset: 2px }
+.staff-row.asking { grid-template-columns: 1fr auto auto; background: color-mix(in srgb, var(--over) 10%, transparent); border-radius: 6px; padding: 8px 10px; gap: 8px }
+.asking .msg { font-size: 13px; min-width: 0 }
+.minibtn { font-family: var(--body); font-size: 13px; padding: 7px 12px; border-radius: 6px; cursor: pointer; border: 1px solid var(--line-strong); background: var(--card); color: var(--fg); white-space: nowrap }
+.minibtn.danger { background: var(--over); border-color: var(--over); color: var(--card); font-weight: 500 }
+.addbtn {
+  margin-top: 12px; font-family: var(--body); font-size: 14px; padding: 9px 15px; border-radius: 6px;
+  border: 1px dashed var(--line-strong); background: transparent; color: var(--fg); cursor: pointer;
+}
+.addbtn:hover { border-color: var(--ok); color: var(--ok) }
+.addbtn:focus-visible { outline: 2px solid var(--today); outline-offset: 2px }
+.note { font-size: 12px; color: var(--muted); margin-top: 10px }
+
+/* 月をおして開く */
+.m { cursor: pointer; border: 1px solid transparent }
+.m:hover { border-color: var(--line-strong) }
+.m.open { border-color: var(--ok); background: color-mix(in srgb, var(--ok) 7%, transparent) }
+.m .m-label::before { content: "▸ "; color: var(--muted) }
+.m.open .m-label::before { content: "▾ "; color: var(--ok) }
+.detail { background: var(--card); border: 1px solid var(--ok); border-radius: 8px; padding: 13px 14px; margin: 2px 0 12px; display: flex; flex-direction: column; gap: 10px }
+.detail-head { display: flex; flex-wrap: wrap; gap: 10px; align-items: baseline; font-size: 13px; color: var(--muted) }
+.detail-head b { font-family: var(--disp); font-size: 15px; color: var(--fg) }
+/* 担当者でしぼるボタン */
+.detail .chips .chip { font-size: 12px; padding: 5px 11px }
+.detail .pl-note { font-size: 12px; color: var(--muted) }
+
+/* 状況のえらび */
+.pick { display: flex; align-items: center; gap: 7px; flex-wrap: wrap }
+select.st {
+  font-family: var(--body); font-size: 13px; padding: 5px 9px; border-radius: 6px;
+  border: 1px solid var(--line-strong); background: var(--bg); color: var(--fg); cursor: pointer;
+}
+select.st:focus-visible { outline: 2px solid var(--today); outline-offset: 1px }
+.edited { font-size: 11px; color: var(--warn); white-space: nowrap }
+.undo { font-size: 11px; padding: 3px 8px; border-radius: 999px; border: 1px solid var(--line-strong); background: transparent; color: var(--muted); cursor: pointer; font-family: var(--body) }
+.undo:hover { color: var(--fg); border-color: var(--fg) }
+.row.wasEdited { border-color: var(--warn) }
+
+/* 月の右はじ：合計と、受注・見込みの内わけ */
+.m { grid-template-columns: 66px 1fr 96px }
+.m-count { display: flex; flex-direction: column; align-items: flex-end; gap: 1px; line-height: 1.35; text-align: right }
+.m-count .total { font-size: 14px; font-variant-numeric: tabular-nums }
+.m-count .bd { font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums; white-space: nowrap }
+.m-count .bd .o { color: var(--ok); font-weight: 700 }
+.m-count .bd .s { font-weight: 700 }
+td.cell .bd { display: block; font-size: 11px; font-weight: 400; color: var(--muted); font-variant-numeric: tabular-nums }
+td.cell .bd .o { color: var(--ok); font-weight: 700 }
+@media (max-width: 460px) {
+  .m { grid-template-columns: 54px 1fr 84px; gap: 7px; padding: 6px 2px }
+  .m-count .total { font-size: 13px }
+  .m-count .bd { font-size: 10px }
+}
+
+/* 担当者ごとの表：マスにお客様の名前と、空き枠を出す */
+#byPlanner td.cell { white-space: normal; text-align: left; vertical-align: top; min-width: 152px; padding: 7px 8px }
+#byPlanner td.sum { min-width: 74px; text-align: center; vertical-align: top; padding-top: 9px }
+#byPlanner td:first-child { white-space: nowrap; vertical-align: top; padding-top: 9px }
+#byPlanner td.cell.over { background: color-mix(in srgb, var(--over) 9%, transparent); color: inherit; font-weight: 400 }
+#byPlanner td.cell.full { background: color-mix(in srgb, var(--warn) 9%, transparent); color: inherit; font-weight: 400 }
+.slots { display: flex; flex-direction: column; gap: 3px }
+.slots .cnt { font-size: 11px; color: var(--muted); text-align: right; font-variant-numeric: tabular-nums; margin-bottom: 3px }
+/* マスの中で、その月のその人の枠を直せるようにする */
+.slots .cnt input {
+  width: 44px; padding: 2px 3px; margin-left: 2px; font-size: 12px; text-align: center;
+  font-family: var(--body); font-variant-numeric: tabular-nums; vertical-align: middle;
+  background: var(--card); color: var(--fg); border: 1px solid var(--line-strong); border-radius: 4px;
+}
+.slots .cnt input::-webkit-outer-spin-button,
+.slots .cnt input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0 }
+.slots .cnt input { -moz-appearance: textfield; appearance: textfield }
+.slots .cnt input:focus-visible { outline: 2px solid var(--today); outline-offset: 1px }
+.slots .cnt input.changed { border-color: var(--today); background: color-mix(in srgb, var(--today) 14%, transparent); color: var(--today); font-weight: 700 }
+/* 月のところに出す「枠を戻す」 */
+td .mreset { display: block; margin-top: 4px }
+.slot {
+  font-size: 12px; line-height: 1.4; padding: 3px 7px; border-radius: 4px;
+  display: flex; justify-content: space-between; gap: 6px; align-items: baseline;
+  border-left: 3px solid transparent; overflow-wrap: anywhere;
+}
+.slot .d { font-size: 10px; color: var(--muted); white-space: nowrap; font-variant-numeric: tabular-nums }
+.slot.ok { border-left-color: var(--ok); background: color-mix(in srgb, var(--ok) 13%, transparent); font-weight: 500 }
+.slot.soft { border-left-color: var(--soft); background: color-mix(in srgb, var(--soft) 22%, transparent) }
+/* 枠の外においてある見込みのお客様 */
+.slot.mikomi { border: 1px solid var(--maybe); border-left-width: 3px; background: transparent; color: var(--muted) }
+.slots .divider {
+  font-size: 10px; color: var(--muted); text-align: center;
+  margin-top: 6px; padding-top: 6px; border-top: 1px dashed var(--line-strong);
+}
+.yosoku {
+  font-size: 11px; line-height: 1.45; margin-top: 5px; padding: 5px 6px; border-radius: 4px;
+  text-align: center; background: color-mix(in srgb, var(--maybe) 20%, transparent);
+}
+.yosoku b { font-size: 13px; font-variant-numeric: tabular-nums }
+/* 表のマスで、その月だけ変えた枠を目立たせる */
+.wakuch { color: var(--today); font-weight: 700 }
+.yosoku.ng { background: color-mix(in srgb, var(--over) 16%, transparent); color: var(--over); font-weight: 700 }
+/* 成約率 */
+.ritsu-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line) }
+.ritsu-row[hidden] { display: none }
+.ritsu-row .field input { width: 92px }
+.ritsu-row .hint { font-size: 12px; color: var(--muted); padding-bottom: 9px; min-width: 0 }
+.seg.maybe { background: var(--maybe) }
+.slot.free { border: 1px dashed var(--line-strong); color: var(--muted); justify-content: center; font-size: 11px; padding: 2px 6px; line-height: 1.5 }
+.slot.overflow { border-left-color: var(--over); background: color-mix(in srgb, var(--over) 16%, transparent); color: var(--over); font-weight: 700; justify-content: center; font-size: 11px }
+.tbl-legend { display: flex; flex-wrap: wrap; gap: 12px; font-size: 12px; color: var(--muted); align-items: center }
+
+/* ===== 携帯の画面 ===== */
+@media (max-width: 560px) {
+  h1 { font-size: 22px }
+  h2 { font-size: 17px }
+  .waku { padding: 13px }
+  .staff-head, .staff-row { grid-template-columns: 1fr 58px 62px 38px; gap: 6px }
+  .staff-row input { padding: 8px 7px; font-size: 16px }
+  .iconbtn { width: 36px; height: 36px; font-size: 15px }
+  .staff-list { max-height: 252px }
+  .tiles { grid-template-columns: repeat(auto-fit, minmax(135px, 1fr)); gap: 8px }
+  .tile { padding: 11px 12px }
+  .tile .v { font-size: 25px }
+  .k-top h2 { font-size: 21px }
+  .kokyaku { padding: 18px 14px 44px }
+  .k-grid { grid-template-columns: 1fr; gap: 10px }
+  .k-card .k-n { font-size: 33px }
+}
+
+/* 見出しの行は、スクロールしても上に残す */
+/* 中を下まで送ったあと、ページまで動いてしまわないようにする */
+.tablewrap { overscroll-behavior: contain }
+@media (min-width: 900px) {
+  .tablewrap { max-height: calc(100vh - 56px) }
+}
+#byPlanner thead th {
+  position: sticky; top: 0; z-index: 2;
+  background: color-mix(in srgb, var(--line) 35%, var(--card));
+}
+#byPlanner thead th:last-child { background: color-mix(in srgb, var(--line) 55%, var(--card)) }
+
+/* 見出しの行（お客様に見せる画面を開くボタン） */
+.h-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap }
+.h-row .minibtn { margin-left: auto }
+
+/* ===== お客様に見せる画面 ===== */
+.kokyaku { position: fixed; inset: 0; z-index: 60; background: var(--bg); overflow: auto; padding: 26px max(18px, 3.5vw) 56px }
+.kokyaku[hidden] { display: none }
+.k-top { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; border-bottom: 2px solid var(--ok); padding-bottom: 13px; margin-bottom: 10px }
+.k-top h2 { font-size: 25px }
+.k-top .k-sub { font-size: 13px; color: var(--muted) }
+.k-ctrl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 20px; font-size: 12px; color: var(--muted) }
+.k-ctrl .chip { font-size: 12px; padding: 5px 11px }
+.k-ctrl .minibtn { margin-left: auto }
+.k-ctrl[hidden] { display: none }
+.k-top .minibtn { margin-left: auto }
+.k-pl-name { font-size: 13px; color: var(--muted); margin-top: -3px }
+.k-card.full .k-pl-name { color: var(--over) }
+.k-ki { display: flex; flex-wrap: wrap; gap: 8px }
+.k-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(258px, 1fr)); gap: 14px }
+.k-card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 15px 17px; display: flex; flex-direction: column; gap: 9px }
+.k-card .k-m { font-family: var(--disp); font-size: 17px; font-weight: 700 }
+.k-card .k-n { font-family: var(--disp); font-size: 38px; font-weight: 700; line-height: 1; color: var(--ok); font-variant-numeric: tabular-nums }
+.k-card .k-n .u { font-size: 14px; font-weight: 500; margin-left: 5px; color: var(--muted) }
+.k-dots { display: flex; flex-wrap: wrap; gap: 4px }
+.k-dot { width: 13px; height: 13px; border-radius: 3px; background: var(--ok) }
+.k-dot.free { background: transparent; border: 1px dashed var(--line-strong) }
+.k-msg { font-size: 12px; font-weight: 700 }
+.k-card.full { border-color: var(--over); background: color-mix(in srgb, var(--over) 7%, var(--card)) }
+.k-card.full .k-n, .k-card.full .k-msg { color: var(--over) }
+.k-card.few { border-color: var(--warn) }
+.k-card.few .k-n, .k-card.few .k-msg { color: var(--warn) }
+.k-note { margin-top: 22px; font-size: 12px; color: var(--muted); line-height: 1.8 }
+@media print {
+  .wrap { display: none }
+  .kokyaku { position: static; padding: 0; overflow: visible }
+  .k-ctrl { display: none }
+  .k-card { break-inside: avoid }
+}
+</style>
+
+<style>
+/* ログインしてデータが届くまで、ボードは隠す */
+body:not(.ready) .wrap { display: none }
+#gate { max-width: 420px; margin: 18vh auto 0; padding: 24px 20px; text-align: center; font-family: "Noto Sans JP", sans-serif; color: var(--fg, #1b2420) }
+#gate h1 { font-size: 22px; margin: 0 0 10px }
+#gate p { font-size: 14px; line-height: 1.8; color: var(--muted, #6c7772); margin: 8px 0 }
+#gate button { font: inherit; font-size: 16px; padding: 12px 22px; border-radius: 10px; border: 1px solid #2f6b4f; background: #2f6b4f; color: #fff; cursor: pointer; margin-top: 12px }
+#gate .err { color: #b3261e }
+body.ready #gate { display: none }
+#whoBar { font-size: 12px; color: var(--muted, #6c7772); text-align: right; padding: 6px 16px 0 }
+#whoBar a { color: inherit }
+</style>
+<div id="gate">
+  <h1>着工枠ボード</h1>
+  <p id="gateMsg">会社の Google アカウント（@archigarden.net）でログインすると見られます。</p>
+  <button id="gateLogin" type="button" hidden>Google でログイン</button>
+</div>
+
+<div class="wrap">
+
+<header>
+  <div class="h-row">
+    <h1>着工枠ボード</h1>
+    <button class="minibtn" data-act="kokyaku-open" type="button">お客様に見せる画面</button>
+  </div>
+  <p class="sub">外構の案件 <span id="ankenCount"></span>件（失注を除く）／ <span id="stampTxt"></span> 時点のデータ（毎朝9時に業務アプリから更新）</p>
+</header>
+
+<section>
+  <h2>今の状況</h2>
+  <div class="tiles" id="tiles"></div>
+</section>
+
+<div class="cols">
+
+<section class="side sticky-col">
+  <h2>担当者と、ひと月の枠</h2>
+  <p class="lead">担当者は足したり消したりできます。枠は、その人がひと月に何件まで着工できるかの数です。成約率は、その人の見込みのお客様のうち何割が決まるかで、人ごとに変えられます。入れた内容はこの端末に残ります。</p>
+  <div class="waku">
+    <div class="staff-head"><span>担当者</span><span>枠<br>（件/月）</span><span>成約率<br>（％）</span><span></span></div>
+    <div class="staff-list" id="staffList"></div>
+    <button class="addbtn" id="addStaff" type="button">＋ 担当者を足す</button>
+    <div class="waku-total">会社全体の枠　<b class="num" id="wakuTotal">0</b> 件 ／ 月</div>
+    <div class="ritsu-row" id="ritsuNashiRow" hidden>
+      <div class="field">
+        <label for="ritsu">担当なしの成約率（％）</label>
+        <input id="ritsu" type="number" min="0" max="100" step="1" inputmode="numeric" value="60">
+      </div>
+      <p class="hint">担当者が決まっていないお客様に使う数字です。</p>
+    </div>
+    <p class="note" id="staffNote"></p>
+  </div>
+</section>
+
+<section class="main">
+  <h2>月ごとの着工数</h2>
+  <p class="lead">決算は11月末なので、期は12月から翌年11月までで区切っています。右の大きい数字は「受注済み ＋ 見込みのうち決まりそうな数」です。これが枠を超えると赤くなります。月の行を押すと、その月のお客様が出ます。</p>
+  <div class="legend">
+    <span><span class="sw" style="background:var(--ok)"></span>受注済み</span>
+    <span><span class="sw" style="background:var(--maybe)"></span>決まりそう</span>
+    <span><span class="sw" style="background:var(--soft)"></span>まだ分からない</span>
+    <span><span class="sw" style="background:var(--fg);width:3px;border-radius:0"></span>枠の線</span>
+  </div>
+  <div class="chips" id="monthChips"></div>
+  <div class="months" id="months"></div>
+</section>
+
+<section class="detail-col sticky-col">
+  <h2>選んだ月のお客様</h2>
+  <p class="lead">まん中の月を押すと、その月に着工するお客様がここに出ます。その場で状況も変えられます。</p>
+  <div id="detailPane"></div>
+</section>
+
+</div>
+
+<section>
+  <h2>担当者ごとの空き</h2>
+  <p class="lead"><b>枠を使うのは受注済みのお客様だけ</b>です。見込みのお客様は枠の下に、別に並べてあります。横へスワイプすると、他の担当者が見られます。<br>マスの右上の数字（受注 3 /<b> 6</b>）が、その月のその人の枠です。ここに直接入れると、その月だけ枠を変えられます。いつもの枠に戻すときは、月のところの「枠を戻す」を押します。</p>
+  <div class="tbl-legend">
+    <span><span class="sw" style="background:color-mix(in srgb, var(--ok) 13%, transparent);border-left:3px solid var(--ok)"></span>受注済み（枠を使う）</span>
+    <span><span class="sw" style="border:1px solid var(--maybe);border-left-width:3px"></span>見込み（枠の外）</span>
+    <span><span class="sw" style="border:1px dashed var(--line-strong)"></span>空き</span>
+    <span><b class="wakuch">青い欄</b>　その月だけ枠を変えた人</span>
+  </div>
+  <div class="tablewrap">
+    <table id="byPlanner"></table>
+  </div>
+</section>
+
+<footer>
+  <p>元データ：統合業務管理アプリ の案件一覧（外構）。失注した案件と、造成の案件は除いてあります。</p>
+  <p>着工枠はこの画面で決める数字です。元のデータには入っていません。</p>
+  <p>この画面で変えた状況は、この端末の中だけに残ります。統合業務管理アプリ には戻りません。</p>
+</footer>
+
+</div>
+
+<div class="kokyaku" id="kokyaku" hidden>
+  <div class="k-top">
+    <h2>着工できる枠の空き</h2>
+    <span class="k-sub" id="kDate"></span>
+    <button class="minibtn" data-act="kctrl" type="button">設定を隠す</button>
+  </div>
+  <div class="k-ctrl" id="kCtrl">
+    <span>数え方</span>
+    <button class="chip" data-act="kmode" data-v="juchu" aria-pressed="true" type="button">ご契約ずみだけ</button>
+    <button class="chip" data-act="kmode" data-v="mikomi" aria-pressed="false" type="button">打合せ中も入れる</button>
+    <span style="margin-left:6px">見せる相手</span>
+    <span class="k-ki" id="kViewBtns"></span>
+    <span style="margin-left:6px">見せる期</span>
+    <span class="k-ki" id="kKiBtns"></span>
+    <button class="minibtn" data-act="kokyaku-close" type="button">社内の画面にもどる</button>
+  </div>
+  <div class="k-grid" id="kGrid"></div>
+  <p class="k-note" id="kNote"></p>
+</div>
+
+<script type="text/plain" id="boardJs">
+/* ===== データ ===== */
+// 名前|状況|着工日(YYMMDD)|担当|スタジオ
+// 状況 1=受注 2=新規 3=打合せ中 4=保留 ／ 担当 1=西村 2=永井 3=野田 4=安藤
+const RAW = window.__ANKEN_RAW || "";
+
+
+const STATUS = { "1": "受注", "2": "新規", "3": "打合せ中", "4": "保留" };
+const KIND = { "G": "グランハウス", "S": "シンプル", "A": "アーキガーデン" };
+/* 今月は、画面を開いた日から決める（毎日データを入れ替えるため決め打ちしない） */
+const TODAY_MONTH = (() => {
+  const d = new Date();
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+})();
+
+const DATA = RAW.split("\n").map((line, i) => {
+  const [name, st, ymd, pl, studio] = line.split("|");
+  const month = ymd ? "20" + ymd.slice(0, 2) + "-" + ymd.slice(2, 4) : "";
+  const day = ymd ? Number(ymd.slice(4, 6)) : 0;
+  /* 画面で変えた状況を覚える鍵。毎日データの並びが変わるので、行の番号ではなく名前とスタジオで持つ */
+  return { key: name + "|" + studio, name, st, month, day, pl, studio, kind: KIND[studio.slice(0, 1)] || "" };
+});
+
+/* 「様」が無い名前にだけ付ける。もともと入っているものは触らない */
+const shimei = (n) => (n.includes("様") ? n : n + "様");
+
+/* ===== この端末に残すもの ===== */
+const KEY_STAFF = "chakkou-staff-v2";
+const KEY_STATUS = "chakkou-status-v2";   /* v1 は行の番号で覚えていたので使わない */
+const KEY_RITSU = "chakkou-ritsu-v1";
+const KEY_WAKU_M = "chakkou-waku-month-v1";
+
+/* はじめの顔ぶれ。この端末で変えていなければ、この内容で出る */
+const DEFAULT_STAFF = [
+  { id: "1", name: "西村", waku: 6, ritsu: 60 },
+  { id: "2", name: "永井", waku: 6, ritsu: 63 },
+  { id: "3", name: "野田", waku: 8, ritsu: 55 },
+  { id: "n1", name: "花井", waku: 4, ritsu: 55 },
+  { id: "n2", name: "庄司", waku: 2, ritsu: 55 },
+  { id: "n3", name: "堤", waku: 2, ritsu: 55 },
+];
+
+let staff = DEFAULT_STAFF.map((s) => ({ ...s }));
+let edited = {};   // 案件のキー → 変えたあとの状況
+
+const load = (key, fallback) => {
+  try {
+    const s = localStorage.getItem(key);
+    return s ? JSON.parse(s) : fallback;
+  } catch (e) { return fallback; }
+};
+const save = (key, value) => { try { localStorage.setItem(key, JSON.stringify(value)); } catch (e) {} };
+
+const loadedStaff = load(KEY_STAFF, null);
+if (Array.isArray(loadedStaff) && loadedStaff.length) staff = loadedStaff;
+/* 前に保存したものには成約率が入っていないので、60％を補っておく */
+for (const s of staff) if (typeof s.ritsu !== "number") s.ritsu = 60;
+edited = load(KEY_STATUS, {}) || {};
+/* 月ごとの枠。「2027-04|3」→ 8 のように、その月だけの数を持つ */
+let wakuM = load(KEY_WAKU_M, {}) || {};
+
+/* 担当者が決まっていないお客様に使う成約率（％） */
+let ritsuNashi = 60;
+const loadedRitsu = load(KEY_RITSU, null);
+if (typeof loadedRitsu === "number" && loadedRitsu >= 0 && loadedRitsu <= 100) ritsuNashi = loadedRitsu;
+
+const staffById = (id) => staff.find((s) => s.id === id);
+const wakuTotal = () => staff.reduce((a, s) => a + (Number(s.waku) || 0), 0);
+/* その月のその人の枠。月ごとの指定があればそちらを使う */
+const wakuKey = (m, id) => m + "|" + id;
+const wakuOf = (id, m) => {
+  const s = staffById(id);
+  if (!s) return 0;
+  const v = wakuM[wakuKey(m, id)];
+  return typeof v === "number" ? v : (Number(s.waku) || 0);
+};
+const isWakuChanged = (id, m) => typeof wakuM[wakuKey(m, id)] === "number";
+const wakuTotalOf = (m) => staff.reduce((a, s) => a + wakuOf(s.id, m), 0);
+/* その担当者の成約率。担当なしは上の数字を使う */
+const ritsuOf = (id) => {
+  const s = staffById(id);
+  const v = s ? Number(s.ritsu) : ritsuNashi;
+  return Math.max(0, Math.min(100, Number.isFinite(v) ? v : 60));
+};
+/* 見込みの件数に成約率を掛けた「決まりそうな数」 */
+const maybeOf = (n, id) => Math.round((n * ritsuOf(id)) / 100);
+
+/* 今の状況。画面で変えていればそちらを使う */
+const stOf = (d) => edited[d.key] ?? d.st;
+/* 担当。消された担当者についていた案件は「担当なし」に回す */
+const plOf = (d) => (staffById(d.pl) ? d.pl : "");
+const isMikomi = (d) => stOf(d) !== "1";
+
+/* ===== 月の並び ===== */
+const addMonth = (m, n) => {
+  const [y, mm] = m.split("-").map(Number);
+  const d = new Date(y, mm - 1 + n, 1);
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0");
+};
+const monthLabel = (m) => {
+  const [y, mm] = m.split("-");
+  const n = Number(mm);
+  /* 期の始まり（12月）と年の始まり（1月）には年を付ける */
+  return (n === 1 || n === 12) ? y.slice(2) + "年" + n + "月" : n + "月";
+};
+/* 年を必ず付ける言い方。月がばらばらに並ぶところで使う */
+const monthLabelFull = (m) => {
+  const [y, mm] = m.split("-");
+  return y.slice(2) + "年" + Number(mm) + "月";
+};
+
+/* ===== 決算の期 =====
+   決算は11月末。期は12月から翌年11月まで。第5期＝2025年12月〜2026年11月 */
+const KI_BASE_YEAR = 2025, KI_BASE_NO = 5;
+/* その月が入っている期の、始まりの年 */
+const kiStartYear = (m) => {
+  const [y, mm] = m.split("-").map(Number);
+  return mm === 12 ? y : y - 1;
+};
+const kiNo = (startY) => startY - KI_BASE_YEAR + KI_BASE_NO;
+const kiMonths = (startY) => Array.from({ length: 12 }, (_, i) => addMonth(startY + "-12", i));
+const KI_NOW = kiStartYear(TODAY_MONTH);
+
+let monthMode = "now";   // "now" = 今の期 ／ "next" = 次の期 ／ "all" = 全部
+/* 画面が広いときは、月のお客様を右の欄に出す */
+const WIDE = window.matchMedia("(min-width: 1360px)");
+const isWide = () => WIDE.matches;
+let openMonth = null;   // 開いている月
+let plFilter = "";      // 右の欄でしぼっている担当者。空＝全員
+
+function monthList() {
+  if (monthMode === "all") return [...new Set(DATA.filter((d) => d.month).map((d) => d.month))].sort();
+  const ms = kiMonths(monthMode === "next" ? KI_NOW + 1 : KI_NOW);
+  /* 終わった月のうち、着工が1件も無かった月は出さない */
+  return ms.filter((m) => m >= TODAY_MONTH || DATA.some((d) => d.month === m));
+}
+
+/* ===== 集計 ===== */
+function itemsOf(month, pl) {
+  return DATA.filter((d) => d.month === month && (pl === undefined || plOf(d) === pl));
+}
+/* 枠を使うのは受注済みだけ。見込みは「成約率の分が決まりそう」として別に数える */
+function countOf(month, pl) {
+  const items = itemsOf(month, pl);
+  const mikomi = items.filter(isMikomi);
+  const soft = mikomi.length;
+  const ok = items.length - soft;
+  /* 成約率は担当者ごとに違うので、担当者ごとに掛けてから足す */
+  let maybe = 0;
+  if (pl === undefined) {
+    const g = {};
+    for (const d of mikomi) { const k = plOf(d); g[k] = (g[k] || 0) + 1; }
+    for (const k of Object.keys(g)) maybe += maybeOf(g[k], k);
+  } else {
+    maybe = maybeOf(soft, pl);
+  }
+  return { ok, soft, all: items.length, maybe, yosoku: ok + maybe };
+}
+/* 担当者から外れた案件がどこかに有るか */
+const hasOrphan = () => DATA.some((d) => plOf(d) === "");
+
+/* 表のセルに出す「受注◯・見込◯」 */
+const uchiwakeHtml = (c) =>
+  c.all ? `<span class="bd">受<span class="o">${c.ok}</span>・見${c.soft}</span>` : "";
+
+/* ===== 画面を描く ===== */
+function drawTiles() {
+  const now = countOf(TODAY_MONTH);
+  const total = wakuTotal();
+  /* 今の期の残りと、次の期を見る */
+  const months = [...kiMonths(KI_NOW), ...kiMonths(KI_NOW + 1)].filter((m) => m >= TODAY_MONTH);
+  const overMonths = months.filter((m) => countOf(m).yosoku > wakuTotalOf(m));
+  const mikomi = DATA.filter(isMikomi).length;
+  const nashi = DATA.filter((d) => !d.month).length;
+
+  const juchu = DATA.length - mikomi;
+  const uchiwake = { "2": 0, "3": 0, "4": 0 };
+  for (const d of DATA) { const s = stOf(d); if (uchiwake[s] !== undefined) uchiwake[s]++; }
+
+  const tiles = [
+    { k: "今月の着工（" + TODAY_MONTH.slice(0, 4) + "年" + Number(TODAY_MONTH.slice(5)) + "月）", v: now.all, u: "件",
+      sub: "受注済み " + now.ok + "件・見込み " + now.soft + "件" },
+    { k: "受注が決まったもの", v: juchu, u: "件", sub: "契約済み。着工はこれからを含みます" },
+    { k: "打合せ中・新規のお客様", v: mikomi, u: "件",
+      sub: "打合せ中 " + uchiwake["3"] + "件・新規 " + uchiwake["2"] + "件"
+         + (uchiwake["4"] ? "・保留 " + uchiwake["4"] + "件" : "")
+         + (nashi ? "／着工日が未定 " + nashi + "件" : "") },
+    { k: "会社全体の枠", v: total, u: "件 / 月", sub: staff.length + "人分" },
+    { k: "第" + kiNo(KI_NOW) + "期の残りと第" + kiNo(KI_NOW + 1) + "期で枠を超えそうな月", v: overMonths.length, u: "か月", alert: overMonths.length > 0,
+      sub: overMonths.length ? overMonths.map(monthLabelFull).join("・") : "担当者ごとの成約率で見ています" },
+  ];
+  document.getElementById("tiles").innerHTML = tiles.map((t) => `
+    <div class="tile${t.alert ? " alert" : ""}">
+      <div class="k">${t.k}</div>
+      <div class="v">${t.v}<span class="u">${t.u}</span></div>
+      ${t.sub ? `<div class="k" style="margin-top:4px">${t.sub}</div>` : ""}
+    </div>`).join("");
+}
+
+let asking = null;   // 消していいか聞いている担当者
+
+function drawStaff() {
+  document.getElementById("staffList").innerHTML = staff.map((s) => {
+    const n = DATA.filter((d) => d.pl === s.id).length;
+    if (asking === s.id) {
+      return `<div class="staff-row asking" data-id="${s.id}">
+        <span class="msg">${s.name || "名前なし"}さんを消します${n ? `。この${n}件は「担当なし」になります` : ""}</span>
+        <button class="minibtn danger" data-act="del" data-id="${s.id}" type="button">消す</button>
+        <button class="minibtn" data-act="cancel" type="button">やめる</button>
+      </div>`;
+    }
+    return `<div class="staff-row" data-id="${s.id}">
+      <input type="text" value="${s.name.replace(/"/g, "&quot;")}" data-act="name" data-id="${s.id}" aria-label="担当者の名前">
+      <input type="number" min="0" max="40" step="1" inputmode="numeric" value="${s.waku}" data-act="waku" data-id="${s.id}" aria-label="${s.name}さんの枠">
+      <input type="number" min="0" max="100" step="1" inputmode="numeric" value="${s.ritsu}" data-act="ritsu" data-id="${s.id}" aria-label="${s.name}さんの成約率">
+      <button class="iconbtn" data-act="ask" data-id="${s.id}" type="button" aria-label="${s.name}さんを消す">×</button>
+    </div>`;
+  }).join("");
+  document.getElementById("wakuTotal").textContent = wakuTotal();
+
+  const orphan = DATA.filter((d) => plOf(d) === "").length;
+  document.getElementById("staffNote").textContent =
+    orphan ? "担当者がいない案件が " + orphan + "件 あります。表の「担当なし」の列に出ています。" : "";
+  document.getElementById("ritsuNashiRow").hidden = !orphan;
+}
+
+function drawMonths() {
+  const chips = document.getElementById("monthChips");
+  if (!chips.children.length) {
+    chips.innerHTML = `
+      <button class="chip" data-mm="now" aria-pressed="true" type="button">第${kiNo(KI_NOW)}期（今期）</button>
+      <button class="chip" data-mm="next" aria-pressed="false" type="button">第${kiNo(KI_NOW + 1)}期（来期）</button>
+      <button class="chip" data-mm="all" aria-pressed="false" type="button">全部見る</button>`;
+    chips.addEventListener("click", (e) => {
+      const b = e.target.closest("button"); if (!b) return;
+      monthMode = b.dataset.mm;
+      for (const c of chips.children) c.setAttribute("aria-pressed", String(c.dataset.mm === monthMode));
+      drawMonths(); drawTable();
+    });
+  }
+  const months = monthList();
+  const max = Math.max(...months.map((m) => Math.max(wakuTotalOf(m), countOf(m).all)), 1) * 1.1;
+
+  const html = [];
+  for (const m of months) {
+    const c = countOf(m);
+    const limit = wakuTotalOf(m);
+    const pOk = (c.ok / max) * 100;
+    const pMaybe = (c.maybe / max) * 100;
+    const pRest = ((c.soft - c.maybe) / max) * 100;
+    const pLim = (limit / max) * 100;
+    const over = c.yosoku > limit;
+    const open = openMonth === m;
+    html.push(`
+      <div class="m${m === TODAY_MONTH ? " now" : ""}${open ? " open" : ""}" data-act="month" data-m="${m}"
+           role="button" tabindex="0" aria-expanded="${open}">
+        <div class="m-label">${monthLabel(m)}</div>
+        <div class="bar">
+          <div class="seg ok" style="width:${pOk}%"></div>
+          <div class="seg maybe" style="left:${pOk}%;width:${pMaybe}%"></div>
+          <div class="seg soft" style="left:${pOk + pMaybe}%;width:${pRest}%"></div>
+          <div class="limit" style="left:${pLim}%" title="枠 ${limit}件"></div>
+        </div>
+        <div class="m-count">
+          <span class="total"><span class="${over ? "over" : ""}">${c.yosoku}</span><span class="slash"> / ${limit}</span></span>
+          <span class="bd">受注<span class="o">${c.ok}</span>・見込<span class="s">${c.soft}</span></span>
+        </div>
+      </div>`);
+    if (open && !isWide()) html.push(detailHtml(m, c, limit));
+  }
+  document.getElementById("months").innerHTML = html.join("");
+  drawDetailPane();
+}
+
+/* 右の欄：選んでいる月のお客様 */
+function drawDetailPane() {
+  const pane = document.getElementById("detailPane");
+  if (!pane) return;
+  if (!isWide()) { pane.innerHTML = ""; return; }
+  if (!openMonth) {
+    pane.innerHTML = `<p class="empty">まだ月を選んでいません。</p>`;
+    return;
+  }
+  pane.innerHTML = detailHtml(openMonth, countOf(openMonth), wakuTotalOf(openMonth));
+}
+
+function detailHtml(m, c, limit) {
+  const all = itemsOf(m).sort((a, b) => a.day - b.day);
+  /* 消された担当者をしぼっていたら、全員に戻す */
+  const pl = plFilter && (plFilter === "" || staffById(plFilter)) ? plFilter : "";
+  const items = pl ? all.filter((d) => plOf(d) === pl) : all;
+  const over = c.yosoku > limit;
+
+  const btns = [{ id: "", name: "全員" }].concat(staff.map((s) => ({ id: s.id, name: s.name || "名前なし" })));
+  const chips = `<div class="chips">${btns.map((x) =>
+    `<button class="chip" data-act="plfilter" data-id="${x.id}" aria-pressed="${x.id === pl}" type="button">${x.name}</button>`).join("")}</div>`;
+
+  const nm = pl ? (staffById(pl)?.name || "名前なし") : "";
+  const note = pl ? `<p class="pl-note">${nm}さんの ${items.length}件（この月は全部で ${all.length}件）</p>` : "";
+  const empty = pl ? `${nm}さんのお客様は、この月にはいません。` : "この月に着工するお客様はいません。";
+
+  return `<div class="detail">
+    <div class="detail-head">
+      <b>${monthLabelFull(m)}</b>
+      <span>受注済み ${c.ok}件（枠の空き ${Math.max(0, limit - c.ok)}件）</span>
+      <span>見込み ${c.soft}件 → 決まりそう ${c.maybe}件</span>
+      <span style="${over ? "color:var(--over);font-weight:700" : "font-weight:700"}">合わせて ${c.yosoku} / ${limit}${over ? "　枠超え" : ""}</span>
+    </div>
+    ${chips}
+    ${note}
+    <div class="list">${items.length ? items.map(cardHtml).join("") : `<p class="empty">${empty}</p>`}</div>
+  </div>`;
+}
+
+function cardHtml(d) {
+  const st = stOf(d);
+  const wasEdited = edited[d.key] !== undefined;
+  const sname = staffById(plOf(d))?.name ?? "担当なし";
+  return `
+    <div class="row s${st}${wasEdited ? " wasEdited" : ""}">
+      <div class="nm">${shimei(d.name)}</div>
+      <div class="dt">${d.month ? monthLabelFull(d.month) + d.day + "日" : "着工日 未定"}</div>
+      <div class="meta">
+        <span class="pick">
+          <select class="st" data-act="status" data-key="${d.key}" aria-label="${shimei(d.name)}の状況">
+            ${Object.entries(STATUS).map(([v, label]) => `<option value="${v}"${v === st ? " selected" : ""}>${label}</option>`).join("")}
+          </select>
+          ${wasEdited ? `<span class="edited">変えました</span><button class="undo" data-act="undo" data-key="${d.key}" type="button">戻す</button>` : ""}
+        </span>
+        <span class="pl">担当 ${sname}</span>
+        <span>${d.kind}　${d.studio.slice(1)}</span>
+      </div>
+    </div>`;
+}
+
+function drawTable() {
+  const months = monthList();
+  const cols = staff.map((s) => ({ id: s.id, name: s.name || "名前なし", waku: Number(s.waku) || 0 }));
+  if (hasOrphan()) cols.push({ id: "", name: "担当なし", waku: 0 });
+
+  const head = `<thead><tr><th>月</th>${cols.map((c) =>
+    `<th>${c.name}<br><span style="font-weight:400;color:var(--muted)">${c.id === "" ? "ー" : "いつもの枠 " + c.waku + "・成約 " + ritsuOf(c.id) + "％"}</span></th>`).join("")}<th>合計</th></tr></thead>`;
+
+  const body = months.map((m) => {
+    const cells = cols.map((col) => {
+      const items = itemsOf(m, col.id).sort((a, b) => a.day - b.day);
+      const juchu = items.filter((d) => !isMikomi(d));
+      const mikomi = items.filter(isMikomi);
+      const w = col.id === "" ? 0 : wakuOf(col.id, m);
+      const free = w - juchu.length;                       /* 枠を使うのは受注済みだけ */
+      const maybe = maybeOf(mikomi.length, col.id);
+      const yosoku = juchu.length + maybe;
+      const cls = col.id === "" ? "" : (yosoku > w ? "over" : (free === 0 && w > 0 ? "full" : ""));
+
+      const slots = juchu.map((d) =>
+        `<div class="slot ok">${shimei(d.name)}<span class="d">${d.day}日</span></div>`);
+
+      if (col.id === "") {
+        if (!items.length) slots.push(`<div class="slot free">ー</div>`);
+      } else if (free > 0 && juchu.length === 0) {
+        slots.push(`<div class="slot free">${w}枠 全部空き</div>`);
+      } else if (free > 0) {
+        for (let i = 0; i < free; i++) slots.push(`<div class="slot free">空き</div>`);
+      } else if (free < 0) {
+        slots.push(`<div class="slot overflow">受注だけで ${-free}件 超えています</div>`);
+      }
+
+      /* 見込みのお客様は枠の下に、枠の外として置く */
+      if (mikomi.length) {
+        slots.push(`<div class="divider">見込み ${mikomi.length}件（枠の外）</div>`);
+        for (const d of mikomi) {
+          slots.push(`<div class="slot mikomi">${shimei(d.name)}<span class="d">${d.day}日</span></div>`);
+        }
+        if (col.id !== "") {
+          slots.push(`<div class="yosoku${yosoku > w ? " ng" : ""}">成約${ritsuOf(col.id)}％なら ${maybe}件<br>合わせて <b>${yosoku} / ${w}</b></div>`);
+        }
+      }
+
+      const wch = col.id !== "" && isWakuChanged(col.id, m);
+      const head = col.id === "" ? `${items.length}件`
+        : `受注 ${juchu.length} /<input type="number" min="0" max="40" step="1" inputmode="numeric"
+             class="${wch ? "changed" : ""}" value="${w}"
+             data-act="waku-m" data-src="cell" data-m="${m}" data-id="${col.id}"
+             aria-label="${col.name}さんの${monthLabelFull(m)}の枠">`;
+      return `<td class="cell ${cls}"><div class="slots"><div class="cnt">${head}</div>${slots.join("")}</div></td>`;
+    }).join("");
+
+    const t = countOf(m);
+    const tw = wakuTotalOf(m);
+    const tcls = t.yosoku > tw ? "over" : (t.ok === tw && tw > 0 ? "full" : "");
+    const chg = staff.some((s) => isWakuChanged(s.id, m));
+    return `<tr class="${m === TODAY_MONTH ? "now" : ""}"><td>${monthLabel(m)}` +
+      (chg ? `<button class="undo mreset" data-act="waku-reset" data-m="${m}" type="button">枠を戻す</button>` : "") +
+      `</td>${cells}<td class="cell sum ${tcls}">${t.yosoku} / ${tw}${uchiwakeHtml(t)}</td></tr>`;
+  }).join("");
+
+  document.getElementById("byPlanner").innerHTML = head + "<tbody>" + body + "</tbody>";
+}
+
+function drawAll() {
+  document.getElementById("ankenCount").textContent = DATA.length;
+  drawTiles(); drawStaff(); drawMonths(); drawTable();
+}
+
+/* ===== お客様に見せる画面 ===== */
+let kMode = "juchu";   // "juchu" = ご契約ずみだけ ／ "mikomi" = 打合せ中も入れる
+let kView = "all";     // "all" = 全体の合計 ／ それ以外は担当者の番号（ひとりだけ見せる）
+
+function drawViewBtns() {
+  const btns = [{ id: "all", name: "全体の合計" }]
+    .concat(staff.map((s) => ({ id: s.id, name: s.name || "名前なし" })));
+  document.getElementById("kViewBtns").innerHTML = btns.map((x) =>
+    `<button class="chip" data-act="kview" data-v="${x.id}" aria-pressed="${x.id === kView}" type="button">${x.name}</button>`).join("");
+}
+let kKi = KI_NOW;      // お客様に見せている期（始まりの年）
+
+/* お客様に見せる月。今の期は、終わった月を出さない */
+function kMonthList() {
+  const ms = kiMonths(kKi);
+  return kKi === KI_NOW ? ms.filter((m) => m >= TODAY_MONTH) : ms;
+}
+
+function drawKiBtns() {
+  const ys = [KI_NOW, KI_NOW + 1, KI_NOW + 2];
+  document.getElementById("kKiBtns").innerHTML = ys.map((y) =>
+    `<button class="chip" data-act="kki" data-y="${y}" aria-pressed="${y === kKi}" type="button">` +
+    `第${kiNo(y)}期${y === KI_NOW ? "（今期）" : ""}</button>`).join("");
+}
+
+/* その月のその人の、空いている枠 */
+function kFreeOf(m, id) {
+  const w = id === "" ? 0 : wakuOf(id, m);
+  const items = itemsOf(m, id);
+  const soft = items.filter(isMikomi).length;
+  const used = kMode === "mikomi" ? items.length : items.length - soft;
+  return { waku: w, free: Math.max(0, w - Math.min(w, used)) };
+}
+
+function drawKokyaku() {
+  drawKiBtns();
+  drawViewBtns();
+  const months = kMonthList();
+  document.getElementById("kDate").textContent =
+    "アーキガーデン　" + monthLabelFull(TODAY_MONTH) + "時点　（" +
+    monthLabelFull(months[0]) + "〜" + monthLabelFull(months[months.length - 1]) + "）";
+
+  const one = kView !== "all" && staffById(kView) ? staffById(kView) : null;
+
+  document.getElementById("kGrid").innerHTML = months.map((m) => {
+    let limit, used;
+    if (one) {
+      const k = kFreeOf(m, one.id);
+      limit = k.waku;
+      used = k.waku - k.free;
+    } else {
+      const c = countOf(m);
+      limit = wakuTotalOf(m);
+      used = Math.min(limit, kMode === "mikomi" ? c.all : c.ok);
+    }
+    const free = Math.max(0, limit - used);
+    const semai = one ? 1 : 2;   /* ひとりのときは残り1枠から「残りわずか」 */
+    const cls = free === 0 ? " full" : (free <= semai ? " few" : "");
+    const msg = free === 0 ? "満席です" : (free <= semai ? "残りわずかです" : "");
+    const dots = Array.from({ length: limit }, (_, i) =>
+      `<span class="k-dot${i < used ? "" : " free"}"></span>`).join("");
+
+    return `<div class="k-card${cls}">
+      <div class="k-m">${monthLabelFull(m)}</div>
+      ${one ? `<div class="k-pl-name">${one.name || "名前なし"} 担当</div>` : ""}
+      <div class="k-n">${free}<span class="u">枠 空き</span></div>
+      <div class="k-dots">${dots}</div>
+      ${msg ? `<div class="k-msg">${msg}</div>` : ""}
+    </div>`;
+  }).join("");
+
+  const dare = one ? (one.name || "") + "が担当できる枠の数です。" : "";
+  document.getElementById("kNote").innerHTML = (dare ? "※ " + dare + "<br>" : "") + (kMode === "mikomi"
+    ? "※ 空いている枠の数は、ご契約いただいたお客様と、お打合せ中で日程をお取りしているお客様を差し引いた数です。<br>※ お打合せ中のお客様のご契約により、空きが早まることがあります。"
+    : "※ 空いている枠の数は、ご契約いただいたお客様を差し引いた数です。<br>※ このほかにお打合せ中のお客様がいらっしゃるため、空きが早まることがあります。");
+}
+
+/* ===== 操作 ===== */
+document.addEventListener("click", (e) => {
+  const t = e.target.closest("[data-act]");
+  if (!t) return;
+  const act = t.dataset.act;
+
+  if (act === "ask") { asking = t.dataset.id; drawStaff(); return; }
+  if (act === "cancel") { asking = null; drawStaff(); return; }
+  if (act === "del") {
+    staff = staff.filter((s) => s.id !== t.dataset.id);
+    asking = null;
+    save(KEY_STAFF, staff);
+    drawAll();
+    return;
+  }
+  if (act === "waku-reset") {
+    for (const s of staff) delete wakuM[wakuKey(t.dataset.m, s.id)];
+    save(KEY_WAKU_M, wakuM);
+    drawTiles(); drawMonths(); drawTable();
+    return;
+  }
+  if (act === "undo") {
+    delete edited[t.dataset.key];
+    save(KEY_STATUS, edited);
+    drawAll();
+    return;
+  }
+  if (act === "kokyaku-open") {
+    document.getElementById("kokyaku").hidden = false;
+    document.body.style.overflow = "hidden";
+    drawKokyaku();
+    return;
+  }
+  if (act === "kokyaku-close") {
+    document.getElementById("kokyaku").hidden = true;
+    document.body.style.overflow = "";
+    return;
+  }
+  if (act === "kki") {
+    kKi = Number(t.dataset.y);
+    drawKokyaku();
+    return;
+  }
+  if (act === "kview") {
+    kView = t.dataset.v;
+    drawKokyaku();
+    return;
+  }
+  if (act === "kctrl") {
+    const box = document.getElementById("kCtrl");
+    box.hidden = !box.hidden;
+    t.textContent = box.hidden ? "設定を出す" : "設定を隠す";
+    return;
+  }
+  if (act === "kmode") {
+    kMode = t.dataset.v;
+    for (const b of document.querySelectorAll('[data-act="kmode"]')) {
+      b.setAttribute("aria-pressed", String(b.dataset.v === kMode));
+    }
+    drawKokyaku();
+    return;
+  }
+  if (act === "plfilter") {
+    plFilter = t.dataset.id;
+    drawMonths();
+    return;
+  }
+  if (act === "month") {
+    openMonth = openMonth === t.dataset.m ? null : t.dataset.m;
+    drawMonths();
+    return;
+  }
+});
+
+/* お客様に見せる画面は Esc でも閉じる */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Escape") return;
+  const k = document.getElementById("kokyaku");
+  if (k && !k.hidden) { k.hidden = true; document.body.style.overflow = ""; }
+});
+
+/* 月の行はキーボードでも開けるようにする */
+document.addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" && e.key !== " ") return;
+  const t = e.target.closest('[data-act="month"]');
+  if (!t) return;
+  e.preventDefault();
+  openMonth = openMonth === t.dataset.m ? null : t.dataset.m;
+  drawMonths();
+});
+
+document.addEventListener("input", (e) => {
+  if (e.target.id === "ritsu") {
+    ritsuNashi = Math.round(Math.max(0, Math.min(100, Number(e.target.value) || 0)));
+    save(KEY_RITSU, ritsuNashi);
+    drawTiles(); drawMonths(); drawTable();
+    return;
+  }
+  const t = e.target.closest("[data-act]");
+  if (!t) return;
+  if (t.dataset.act === "name") {
+    const s = staffById(t.dataset.id);
+    if (s) { s.name = t.value; save(KEY_STAFF, staff); drawTable(); }
+  }
+  if (t.dataset.act === "waku") {
+    const s = staffById(t.dataset.id);
+    if (s) {
+      s.waku = Math.max(0, Math.min(40, Number(t.value) || 0));
+      save(KEY_STAFF, staff);
+      document.getElementById("wakuTotal").textContent = wakuTotal();
+      drawTiles(); drawMonths(); drawTable();
+    }
+  }
+  if (t.dataset.act === "waku-m") {
+    const s = staffById(t.dataset.id);
+    if (s) {
+      const key = wakuKey(t.dataset.m, t.dataset.id);
+      const v = Math.round(Math.max(0, Math.min(40, Number(t.value) || 0)));
+      if (v === (Number(s.waku) || 0)) delete wakuM[key];
+      else wakuM[key] = v;
+      save(KEY_WAKU_M, wakuM);
+      drawTiles(); drawMonths(); drawTable();
+      /* 描き直したあとも、押していた欄に入力を続けられるようにする */
+      const src = t.dataset.src ? `[data-src="${t.dataset.src}"]` : `:not([data-src])`;
+      const again = document.querySelector(`[data-act="waku-m"][data-m="${t.dataset.m}"][data-id="${t.dataset.id}"]${src}`);
+      if (again) { again.focus(); if (again.select) again.select(); }
+    }
+    return;
+  }
+  if (t.dataset.act === "ritsu") {
+    const s = staffById(t.dataset.id);
+    if (s) {
+      s.ritsu = Math.round(Math.max(0, Math.min(100, Number(t.value) || 0)));
+      save(KEY_STAFF, staff);
+      drawTiles(); drawMonths(); drawTable();
+    }
+  }
+});
+
+document.addEventListener("change", (e) => {
+  const t = e.target.closest('[data-act="status"]');
+  if (!t) return;
+  const d = DATA.find((x) => x.key === t.dataset.key);
+  if (!d) return;
+  if (t.value === d.st) delete edited[d.key];
+  else edited[d.key] = t.value;
+  save(KEY_STATUS, edited);
+  drawAll();
+});
+
+document.getElementById("addStaff").addEventListener("click", () => {
+  let n = 1;
+  while (staff.some((s) => s.id === "n" + n)) n++;
+  staff.push({ id: "n" + n, name: "", waku: 6, ritsu: 60 });
+  save(KEY_STAFF, staff);
+  drawAll();
+  const last = document.querySelector('#staffList .staff-row:last-child input[type="text"]');
+  if (last) last.focus();
+});
+
+/* 画面の幅が変わったら、お客様を出す場所を組み直す */
+WIDE.addEventListener("change", () => {
+  /* 広くなったとき、まだ何も選んでいなければ今月を開く */
+  if (WIDE.matches && !openMonth) openMonth = TODAY_MONTH;
+  drawMonths();
+});
+
+document.getElementById("ritsu").value = ritsuNashi;
+/* 広い画面は右の欄があるので、はじめから今月を開いておく */
+if (isWide()) openMonth = TODAY_MONTH;
+drawAll();
+</script>
+<script type="module">
+/* ログイン → Firestore の chakkouBoard/main を読む → ボード本体（#boardJs）を動かす。
+ * お客様の氏名はこのページには入れない。読めるのは会社の Google アカウントだけ（firestore.rules）。 */
+import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+import { getFirestore, doc, getDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+import { firebaseConfig } from "../assets/js/firebase-config.js";
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+const $ = (id) => document.getElementById(id);
+const msg = (t, err) => { $("gateMsg").textContent = t; $("gateMsg").className = err ? "err" : ""; };
+let started = false;
+
+$("gateLogin").addEventListener("click", async () => {
+  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  catch (e) { if (e.code !== "auth/popup-closed-by-user") msg(`ログインできませんでした（${e.code}）`, true); }
+});
+
+onAuthStateChanged(auth, async (user) => {
+  if (!user) { $("gateLogin").hidden = false; msg("会社の Google アカウント（@archigarden.net）でログインすると見られます。"); return; }
+  $("gateLogin").hidden = true;
+  msg("読み込んでいます…");
+  let d;
+  try {
+    const s = await getDoc(doc(db, "chakkouBoard", "main"));
+    if (!s.exists()) { msg("まだデータがありません。毎朝9時に入ります。", true); return; }
+    d = s.data();
+  } catch (e) {
+    if (e.code === "permission-denied") {
+      msg(`このアカウント（${user.email}）では見られません。会社の Google アカウントでログインし直してください。`, true);
+      $("gateLogin").hidden = false;
+      signOut(auth);
+    } else msg(`読み込めませんでした（${e.code || e.message}）`, true);
+    return;
+  }
+  if (started) return;
+  started = true;
+  window.__ANKEN_RAW = d.text || "";
+  $("stampTxt").textContent = d.stamp || "";
+  const bar = document.createElement("div");
+  bar.id = "whoBar";
+  bar.innerHTML = `${user.email}　<a href="#" id="logout">ログアウト</a>`;
+  document.querySelector(".wrap").prepend(bar);
+  $("logout").addEventListener("click", (e) => { e.preventDefault(); signOut(auth).then(() => location.reload()); });
+  document.body.classList.add("ready");
+  const s = document.createElement("script");
+  s.textContent = $("boardJs").textContent;
+  document.body.appendChild(s);
+});
+</script>

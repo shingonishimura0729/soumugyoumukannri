@@ -273,6 +273,21 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
+    /* 着工枠ボード（12-01 claude.ai の公開ページから移す。お客様の氏名入りなので公開しない）
+     *   chakkouBoard/main … 案件の一覧（text＝1行1件「名前|状況|着工日|担当|スタジオ」）。PCが毎朝9時に書く
+     *   読めるのは会社の Google アカウントでログインした人だけ。画面からは書かない */
+    match /chakkouBoard/{docId} {
+      allow get: if request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*@archigarden[.](net|co[.]jp)$');
+      allow create, update: if request.auth != null && request.auth.uid == '9M3qau8KT9REqhlFV4B7DVTG7yE3'
+        && docId == 'main'
+        && request.resource.data.keys().hasOnly(['text', 'stamp', 'count', 'updatedAtISO'])
+        && request.resource.data.text is string && request.resource.data.text.size() <= 200000;
+      allow list, delete: if false;
+    }
+
     // ここに書いていないものは全部拒否
     match /{document=**} {
       allow read, write: if false;
