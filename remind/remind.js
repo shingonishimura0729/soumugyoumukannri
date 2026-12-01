@@ -43,7 +43,7 @@ export const dateLabel = (d) => (d ? dueLabel(d) : "");
 /** 1項目を「□ 項目　12/4（金）　ひとこと」の1行の HTML にする */
 export function itemHtml(it) {
   const mark = it.done ? "■" : "□";
-  const extra = [dateLabel(it.date), it.note].filter(Boolean).map(esc).join("　");
+  const extra = [dateLabel(it.date) || (it.tbd ? "未定" : ""), it.note].filter(Boolean).map(esc).join("　");
   return `<div class="it ${it.done ? "ok" : ""}"><span class="mk">${mark}</span><span class="q">${esc(it.q)}</span>${extra ? `<span class="ans">${extra}</span>` : ""}</div>`;
 }
 

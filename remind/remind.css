@@ -102,13 +102,33 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .chk1 .dt.set { border-color: #9fae78; background: #eef2e2; }
 .chk1 .dt.set .cl { color: var(--green); }
 .chk1 .dt.set .cv { color: var(--dark); font-weight: 700; }
-.chk1 .dt input[type=date] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; padding: 0; border: 0; margin: 0; font-size: 16px; cursor: pointer; }
 .chk1 .nt.set { border-color: #e2c86e; background: #fff6dc; }
 .chk1 .nt.set .cl { color: #a07c10; }
 .chk1 .nt.set .cv { color: #7a5b00; font-weight: 700; }
-.chk1 .nt.on { border-color: #c9a227; background: #c9a227; }
-.chk1 .nt.on .cl, .chk1 .nt.on .cv { color: #fff; }
-.chk1 .sv { flex: none; height: 42px; padding: 0 9px; font-size: 14px; border-radius: 9px; }
-.chk1 .l2 { margin: 6px 0 2px 27px; }
-.chk1 .l2 input { width: 100%; padding: 7px 9px; border: 1px solid #e2c86e; background: #fffdf5; border-radius: 9px; }
+.chk1.open .nt, .chk1.open .dt { box-shadow: 0 0 0 2px rgba(85,101,41,.25); }
 .chk1.ok .q { color: #999; text-decoration: line-through; }
+/* 「未定」と答えた日付の札＝薄い青 */
+.chk1 .dt.tbdset { border-color: #9fb3c8; background: #eaf0f6; }
+.chk1 .dt.tbdset .cl { color: #4a6580; }
+.chk1 .dt.tbdset .cv { color: #2f4a63; font-weight: 700; }
+/* 開いた入力欄：日付（カレンダー・未定・消す）／ひとこと */
+.chk1 .l2 { margin: 8px 0 2px 27px; padding-top: 8px; border-top: 1px solid #ecede6; display: grid; gap: 6px; }
+.chk1 .er { display: flex; align-items: center; gap: 6px; }
+.chk1 .er .lb { flex: none; width: 4.2em; font-size: 12px; color: var(--sub); }
+.chk1 .er input[type=date] { flex: 1; min-width: 0; padding: 6px 6px; border-radius: 8px; border: 1px solid #c9cfba; }
+.chk1 .er input[type=text] { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 8px; border: 1px solid #c9cfba; }
+.chk1 .er button { flex: none; padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+.chk1 .er .tbd { border-color: #9fb3c8; color: #2f4a63; }
+.chk1 .er .tbd.on { background: #2f4a63; border-color: #2f4a63; color: #fff; }
+.chk1 .er .clr { border-color: #ccc; color: #777; }
+/* 保存していない行は左に色の帯 */
+.chk1.dirty { border-left: 4px solid #e0a020; }
+/* 画面下の保存バー（物件で1つ） */
+#saveBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 10; display: flex; align-items: center; gap: 10px;
+  padding: 10px 14px calc(10px + env(safe-area-inset-bottom, 0px)); background: rgba(250,250,247,.96);
+  border-top: 1px solid var(--line); box-shadow: 0 -2px 8px rgba(0,0,0,.06); }
+#saveBar #dirtyNote { flex: 1; font-size: 13px; color: var(--sub); }
+#saveBar.on #dirtyNote { color: #9a6a00; font-weight: 700; }
+#saveBar #saveAll { flex: none; min-width: 120px; padding: 10px 18px; font-size: 16px; border-radius: 10px; }
+body.hasbar main { padding-bottom: 110px; }
+.chk1 .l2[hidden], #saveBar[hidden] { display: none; }

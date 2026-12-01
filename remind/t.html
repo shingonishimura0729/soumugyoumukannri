@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>リマインド</title>
-<link rel="stylesheet" href="remind.css?v=6">
+<link rel="stylesheet" href="remind.css?v=7">
 </head>
 <body>
 <header>
@@ -20,7 +20,7 @@
 
     <div id="checkWrap">
       <h2>確認事項</h2>
-      <p class="note">決まったら日付とひとことを入れて「保存」。終わったものは左の□に印を付けてください。</p>
+      <p class="note">「日付」「ひとこと」を押すと入力欄が開きます。決まっていなければ「未定」。入れ終わったら下の「保存」を1回。終わったものは左の□に印を付けてください。</p>
       <div id="checks"></div>
     </div>
 
@@ -32,17 +32,19 @@
     <div id="doneArea"></div>
   </div>
 </main>
+<div id="saveBar" hidden><span id="dirtyNote"></span><button id="saveAll" class="primary">保存</button></div>
 
 <script type="module">
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
 import { getFirestore, doc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
-import { esc, todayStr, dueLabel, isOverdue, allDone } from "./remind.js?v=2";
+import { esc, todayStr, dueLabel, isOverdue, allDone } from "./remind.js?v=3";
 
 /*
  * 受け手が開く1件（1物件）の画面。ログインなし・リンクの鍵（?k=）で開く。
  * 変えられるのは 項目の■・確認事項の日付とひとこと・締め日・済 だけ（firestore.rules の publicEdit）。
- * 確認事項の保存は events に足し、PCが西村さんの個人トークへ知らせる。■は知らせない。
+ * 確認事項の答え（日付・未定・ひとこと）は画面下の「保存」1回でまとめて書き、events に1件（type:answers）足す。
+ * PCがそれを1通にして西村さんの個人トークへ知らせる。■は知らせない。
  * 項目が全部■になったらカードは自動で「済」、1つでも□に戻れば「未済」。
  */
 const $ = (id) => document.getElementById(id);
@@ -72,25 +74,29 @@ function render() {
 
   const checks = t.checks || [], todos = t.todos || [];
   $("checkWrap").hidden = !checks.length;
+  // 12-01 本人指示：1項目＝1行（□・項目名・日付の札・ひとことの札）。保存は物件ごとに1つ（画面下）。
+  // 札か項目名を押すと下に入力欄が開く（日付・「未定」・消す／ひとこと）
   $("checks").innerHTML = checks.map((c, i) => {
-    const d = drafts[i] || { date: c.date || "", note: c.note || "" };
-    // 12-01 本人指示：1項目＝1行（□・項目名・日付の札・ひとことの札・保存）。
-    // 日付は小さな札（中に透明な日付欄を重ね、押すとカレンダー）。ひとことは札を押すと下に開く
-    const op = openNote.has(i);
-    return `<div class="card chk1 ${c.done ? "ok" : ""}">
+    const d = draftOf(i), op = openNote.has(i);
+    return `<div class="card chk1 ${c.done ? "ok" : ""} ${op ? "open" : ""}" data-row="${i}">
       <div class="l1">
         <input type="checkbox" data-kind="checks" data-i="${i}" ${c.done ? "checked" : ""} aria-label="済">
         <span class="q" data-open="${i}">${esc(c.q)}</span>
-        <label class="chip dt ${d.date ? "set" : ""}"><span class="cl">日付</span><span class="cv" data-dv="${i}">${d.date ? shortDate(d.date) : "選ぶ"}</span>
-          <input type="date" data-date="${i}" value="${esc(d.date)}" aria-label="日付"></label>
-        <button type="button" class="chip nt ${d.note ? "set" : ""} ${op ? "on" : ""}" data-open="${i}"><span class="cl">ひとこと</span><span class="cv">${op ? "閉じる" : d.note ? "あり" : "書く"}</span></button>
-        <button class="primary sv" data-save="${i}">保存</button>
+        <button type="button" class="chip dt" data-open="${i}" data-pick="1"><span class="cl">日付</span><span class="cv"></span></button>
+        <button type="button" class="chip nt" data-open="${i}"><span class="cl">ひとこと</span><span class="cv"></span></button>
       </div>
       <div class="l2" ${op ? "" : "hidden"}>
-        <input type="text" data-note="${i}" maxlength="200" placeholder="ひとこと（例：10時、引き渡し時に合わせて）" value="${esc(d.note)}">
+        <div class="er"><span class="lb">日付</span>
+          <input type="date" data-date="${i}" value="${esc(d.date)}">
+          <button type="button" class="tbd" data-tbd="${i}">未定</button>
+          <button type="button" class="clr" data-clr="${i}">消す</button></div>
+        <div class="er"><span class="lb">ひとこと</span>
+          <input type="text" data-note="${i}" maxlength="200" placeholder="例：10時、施主確認中" value="${esc(d.note)}"></div>
       </div>
     </div>`;
   }).join("");
+  checks.forEach((_, i) => paintRow(i));
+  paintBar();
 
   $("todoWrap").hidden = !todos.length;
   $("todos").innerHTML = todos.map((x, i) => `<label class="card chk">
@@ -135,56 +141,98 @@ document.addEventListener("change", (e) => {
   const cb = e.target.closest('input[type=checkbox][data-kind]');
   if (cb) toggle(cb.dataset.kind, Number(cb.dataset.i), cb.checked);
 });
-function onAnswerInput(e) {
-  const el = e.target;
-  const i = el.dataset.date ?? el.dataset.note;
-  if (i === undefined) return;
-  const c = t.checks[Number(i)];
-  drafts[i] = drafts[i] || { date: c.date || "", note: c.note || "" };
-  if (el.dataset.date !== undefined) {
-    drafts[i].date = el.value;
-    const chip = el.closest(".chip");   // 札の表示もすぐ変える
-    chip.querySelector(".cv").textContent = el.value ? shortDate(el.value) : "選ぶ";
-    chip.classList.toggle("set", !!el.value);
-  } else drafts[i].note = el.value;
+/* ---------- 入力途中の答え（drafts）と、札・保存バーの描き直し ---------- */
+function draftOf(i) {
+  const c = t.checks[i];
+  return drafts[i] || { date: c.date || "", note: c.note || "", tbd: !c.date && !!c.tbd };
 }
-document.addEventListener("input", onAnswerInput);
-document.addEventListener("change", (e) => { if (e.target.dataset && e.target.dataset.date !== undefined) onAnswerInput(e); });
+function setDraft(i, patch) { drafts[i] = { ...draftOf(i), ...patch }; paintRow(i); paintBar(); }
+function isDirty(i) {
+  if (!drafts[i]) return false;
+  const c = t.checks[i], d = drafts[i];
+  return d.date !== (c.date || "") || d.note.trim() !== (c.note || "") || (!d.date && d.tbd) !== (!c.date && !!c.tbd);
+}
+function dirtyList() { return (t.checks || []).map((_, i) => i).filter(isDirty); }
+function paintRow(i) {
+  const row = document.querySelector(`[data-row="${i}"]`);
+  if (!row) return;
+  const d = draftOf(i), op = openNote.has(i);
+  const dt = row.querySelector(".dt"), nt = row.querySelector(".nt");
+  dt.classList.toggle("set", !!d.date);
+  dt.classList.toggle("tbdset", !d.date && d.tbd);
+  dt.querySelector(".cv").textContent = d.date ? shortDate(d.date) : d.tbd ? "未定" : "選ぶ";
+  nt.classList.toggle("set", !!d.note.trim());
+  nt.querySelector(".cv").textContent = d.note.trim() ? "あり" : "書く";
+  row.querySelector(".tbd").classList.toggle("on", !d.date && d.tbd);
+  row.classList.toggle("dirty", isDirty(i));
+  row.classList.toggle("open", op);
+  row.querySelector(".l2").hidden = !op;
+}
+function paintBar() {
+  const n = t && (t.checks || []).length ? dirtyList().length : -1;
+  $("saveBar").hidden = n < 0;
+  document.body.classList.toggle("hasbar", n >= 0);
+  if (n < 0) return;
+  $("dirtyNote").textContent = n ? `${n}件 まだ保存していません` : "変更はありません";
+  $("saveAll").disabled = !n;
+  $("saveBar").classList.toggle("on", n > 0);
+}
 
-$("checks").addEventListener("click", async (e) => {
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (el.dataset.date !== undefined) setDraft(Number(el.dataset.date), { date: el.value, tbd: false });
+  else if (el.dataset.note !== undefined) setDraft(Number(el.dataset.note), { note: el.value });
+});
+document.addEventListener("change", (e) => {
+  const el = e.target;
+  if (el.dataset && el.dataset.date !== undefined) setDraft(Number(el.dataset.date), { date: el.value, tbd: false });
+});
+
+$("checks").addEventListener("click", (e) => {
   const di = e.target.closest("input[data-date]");
-  if (di) { try { di.showPicker(); } catch { /* 開けない端末はそのまま（iPhoneは押すだけで開く） */ } return; }
+  if (di) { try { di.showPicker(); } catch { /* iPhoneは押すだけで開く */ } return; }
+  const tb = e.target.closest("[data-tbd]");
+  if (tb) { const i = Number(tb.dataset.tbd); setDraft(i, { date: "", tbd: !(draftOf(i).tbd && !draftOf(i).date) }); return; }
+  const cl = e.target.closest("[data-clr]");
+  if (cl) { setDraft(Number(cl.dataset.clr), { date: "", tbd: false }); return; }
   const o = e.target.closest("[data-open]");
-  if (o) {   // ひとことの札・項目名を押すと、ひとことの欄を開け閉め
+  if (o) {   // 札・項目名を押すと入力欄を開け閉め。日付の札なら開いてすぐカレンダーを出す（出せる端末だけ）
     const i = Number(o.dataset.open);
-    const card = o.closest(".chk1"), l2 = card.querySelector(".l2"), nt = card.querySelector(".nt");
-    const inp = l2.querySelector("input");
-    if (openNote.has(i)) openNote.delete(i); else openNote.add(i);
-    const op = openNote.has(i), has = !!inp.value.trim();
-    l2.hidden = !op;
-    nt.classList.toggle("on", op);
-    nt.classList.toggle("set", has);
-    nt.querySelector(".cv").textContent = op ? "閉じる" : has ? "あり" : "書く";
-    if (op) inp.focus();
-    return;
+    const opening = !openNote.has(i) || o.dataset.pick;
+    if (opening) openNote.add(i); else openNote.delete(i);
+    paintRow(i);
+    if (opening) {
+      const row = o.closest(".chk1");
+      const target = o.dataset.pick ? row.querySelector("input[type=date]") : o.classList.contains("nt") ? row.querySelector("input[type=text]") : null;
+      if (target) { target.focus(); if (o.dataset.pick) { try { target.showPicker(); } catch { /* 無視 */ } } }
+    }
   }
-  const b = e.target.closest("button[data-save]");
-  if (!b) return;
-  const i = Number(b.dataset.save), c = t.checks[i];
-  const d = drafts[i] || { date: c.date || "", note: c.note || "" };
-  const note = String(d.note || "").trim();
-  if (!d.date && !note) return say("日付かひとことを入れてください。", true);
-  if (d.date === (c.date || "") && note === (c.note || "")) return say("今の答えと同じです。", true);
+});
+
+/** 保存：直した項目をまとめて1回で書き、西村さんへの知らせも1通にまとめる */
+$("saveAll").addEventListener("click", async () => {
+  const list = dirtyList();
+  if (!list.length) return;
   const n = now();
-  const checks = t.checks.map((x, j) => (j === i ? { ...x, date: d.date || "", note, atISO: n } : x));
-  const events = [...(t.events || []), { type: "answer", q: c.q, date: d.date || "", note, atISO: n }].slice(-200);
-  b.disabled = true;
+  const items = [];
+  const checks = t.checks.map((x, j) => {
+    if (!list.includes(j)) return x;
+    const d = drafts[j], note = d.note.trim(), tbd = !d.date && !!d.tbd;
+    items.push({ q: x.q, date: d.date || "", note, tbd });
+    return { ...x, date: d.date || "", note, tbd, atISO: n };
+  });
+  const events = [...(t.events || []), { type: "answers", items, atISO: n }].slice(-200);
+  $("saveAll").disabled = true;
   try {
     await updateDoc(ref, { checks, events, updatedAtISO: n });
-    delete drafts[i];
-    say(`「${c.q}」を保存しました。西村さんに届きます。`);
-  } catch (err) { say(`保存できませんでした（${err.code || err.message}）。もう一度押してください。`, true); b.disabled = false; }
+    list.forEach((j) => { delete drafts[j]; openNote.delete(j); });
+    document.activeElement && document.activeElement.blur();
+    t = { ...t, checks, events };
+    render();
+    say(`${items.length}件を保存しました。西村さんに届きます。`);
+  } catch (err) { say(`保存できませんでした（${err.code || err.message}）。もう一度押してください。`, true); paintBar(); }
 });
+window.addEventListener("beforeunload", (e) => { if (t && dirtyList().length) { e.preventDefault(); e.returnValue = ""; } });
 
 if (!ref) { $("label").textContent = ""; say("リンクが正しくありません。LINE WORKS に届いたボタンから開いてください。", true); }
 else onSnapshot(ref, (snap) => {

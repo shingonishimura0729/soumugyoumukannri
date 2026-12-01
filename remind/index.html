@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>設計リマインド</title>
-<link rel="stylesheet" href="remind.css?v=6">
+<link rel="stylesheet" href="remind.css?v=7">
 <style>
 .qrow { border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 0; background: #fafaf7; }
 .qrow input.qn { width: 100%; box-sizing: border-box; font-size: 17px; }
@@ -117,7 +117,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
-import { esc, newKey, todayStr, dueLabel, isOverdue, taskUrl, TEMPLATE_CHECKS, itemHtml, newItem, allDone } from "./remind.js?v=2";
+import { esc, newKey, todayStr, dueLabel, isOverdue, taskUrl, TEMPLATE_CHECKS, itemHtml, newItem, allDone } from "./remind.js?v=3";
 
 /*
  * 西村さん専用：リマインドを作って送る／一覧で未済と答えを見る。
@@ -470,7 +470,7 @@ function say(t, err = false) {
 
 /* ---------- 一覧（人 → 物件） ---------- */
 function itemRow(t, kind, it, i) {
-  const extra = [it.date ? dueLabel(it.date) : "", it.note].filter(Boolean).map(esc).join("　");
+  const extra = [it.date ? dueLabel(it.date) : it.tbd ? "未定" : "", it.note].filter(Boolean).map(esc).join("　");
   return `<div class="it ${it.done ? "ok" : ""}"><button class="tog mk" data-tog="${esc(t.id)}" data-kind="${kind}" data-i="${i}" title="印を付け外し">${it.done ? "■" : "□"}</button><span class="q">${esc(it.q)}</span>${extra ? `<span class="ans">${extra}</span>` : ""}</div>`;
 }
 
