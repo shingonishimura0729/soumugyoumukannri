@@ -130,7 +130,7 @@ const auth = getAuth(app);
 const db = getFirestore(app);
 let rooms = [], tasks = [], unsub = null;
 
-/* ---------- 人ごとのページ（永井設計／野田設計…）。選んだ人は送る相手と一覧の両方に効く ---------- */
+/* ---------- 人ごとのページ（永井／野田…）。選んだ人は送る相手と一覧の両方に効く ---------- */
 let person = "";
 try { person = localStorage.getItem("remindPerson") || ""; } catch { /* 覚えられなくても動く */ }
 function renderPeople() {
@@ -138,7 +138,7 @@ function renderPeople() {
   $("people").style.display = rooms.length < 2 ? "none" : "";   // .tabs が flex なので hidden 属性は効かない
   $("people").innerHTML = rooms.map((r) => {
     const n = tasks.filter((t) => t.toUserId === r.userId && t.status === "open").length;
-    return `<button class="tab ${r.userId === person ? "on" : ""}" data-person="${esc(r.userId)}">${esc(r.name)}設計${n ? `（${n}）` : ""}</button>`;
+    return `<button class="tab ${r.userId === person ? "on" : ""}" data-person="${esc(r.userId)}">${esc(r.name)}${n ? `（${n}）` : ""}</button>`;
   }).join("");
 }
 function setPerson(id) {
