@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>リマインド</title>
-<link rel="stylesheet" href="remind.css?v=4">
+<link rel="stylesheet" href="remind.css?v=5">
 </head>
 <body>
 <header>
@@ -52,6 +52,13 @@ const ref = key ? doc(db, "remindTasks", key) : null;
 let t = null;
 const drafts = {};   // 入力途中の答え { i: {date, note} }
 const openNote = new Set();   // ひとことを開いている項目の番号
+/** "2026-12-01" → "12/1(火)" */
+function shortDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+  if (!m) return s || "";
+  const w = "日月火水木金土"[new Date(+m[1], +m[2] - 1, +m[3]).getDay()];
+  return `${+m[2]}/${+m[3]}(${w})`;
+}
 
 function say(s, err = false) {
   $("msg").innerHTML = s ? `<p class="${err ? "err" : "box"}">${esc(s)}</p>` : "";
@@ -67,18 +74,19 @@ function render() {
   $("checkWrap").hidden = !checks.length;
   $("checks").innerHTML = checks.map((c, i) => {
     const d = drafts[i] || { date: c.date || "", note: c.note || "" };
-    // 12-01 本人指示：1項目＝1行（□・項目名・日付・▼・保存）。ひとことは▼を押すと開く。ひとことがある項目の▼は緑
+    // 12-01 本人指示：1項目＝1行（□・項目名・日付の札・ひとことの札・保存）。
+    // 日付は小さな札（中に透明な日付欄を重ね、押すとカレンダー）。ひとことは札を押すと下に開く
     const op = openNote.has(i);
     return `<div class="card chk1 ${c.done ? "ok" : ""}">
       <div class="l1">
         <input type="checkbox" data-kind="checks" data-i="${i}" ${c.done ? "checked" : ""} aria-label="済">
         <span class="q" data-open="${i}">${esc(c.q)}</span>
-        <input type="date" data-date="${i}" value="${esc(d.date)}" aria-label="日付">
-        <button type="button" class="nt ${c.note ? "has" : ""} ${op ? "on" : ""}" data-open="${i}" aria-label="ひとこと">${op ? "▲" : "▼"}</button>
-        <button class="primary" data-save="${i}">保存</button>
+        <label class="chip dt ${d.date ? "set" : ""}"><span class="cl">日付</span><span class="cv" data-dv="${i}">${d.date ? shortDate(d.date) : "未定"}</span>
+          <input type="date" data-date="${i}" value="${esc(d.date)}" aria-label="日付"></label>
+        <button type="button" class="chip nt ${d.note ? "set" : ""} ${op ? "on" : ""}" data-open="${i}"><span class="cl">ひとこと</span><span class="cv">${op ? "閉じる" : d.note ? "あり" : "＋"}</span></button>
+        <button class="primary sv" data-save="${i}">保存</button>
       </div>
       <div class="l2" ${op ? "" : "hidden"}>
-        <div class="qfull">ひとこと</div>
         <input type="text" data-note="${i}" maxlength="200" placeholder="ひとこと（例：10時、引き渡し時に合わせて）" value="${esc(d.note)}">
       </div>
     </div>`;
@@ -127,25 +135,37 @@ document.addEventListener("change", (e) => {
   const cb = e.target.closest('input[type=checkbox][data-kind]');
   if (cb) toggle(cb.dataset.kind, Number(cb.dataset.i), cb.checked);
 });
-document.addEventListener("input", (e) => {
+function onAnswerInput(e) {
   const el = e.target;
   const i = el.dataset.date ?? el.dataset.note;
   if (i === undefined) return;
   const c = t.checks[Number(i)];
   drafts[i] = drafts[i] || { date: c.date || "", note: c.note || "" };
-  if (el.dataset.date !== undefined) drafts[i].date = el.value; else drafts[i].note = el.value;
-});
+  if (el.dataset.date !== undefined) {
+    drafts[i].date = el.value;
+    const chip = el.closest(".chip");   // 札の表示もすぐ変える
+    chip.querySelector(".cv").textContent = el.value ? shortDate(el.value) : "未定";
+    chip.classList.toggle("set", !!el.value);
+  } else drafts[i].note = el.value;
+}
+document.addEventListener("input", onAnswerInput);
+document.addEventListener("change", (e) => { if (e.target.dataset && e.target.dataset.date !== undefined) onAnswerInput(e); });
 
 $("checks").addEventListener("click", async (e) => {
+  const di = e.target.closest("input[data-date]");
+  if (di) { try { di.showPicker(); } catch { /* 開けない端末はそのまま（iPhoneは押すだけで開く） */ } return; }
   const o = e.target.closest("[data-open]");
-  if (o) {   // ▼・項目名を押すと、ひとことの欄を開け閉め
+  if (o) {   // ひとことの札・項目名を押すと、ひとことの欄を開け閉め
     const i = Number(o.dataset.open);
     const card = o.closest(".chk1"), l2 = card.querySelector(".l2"), nt = card.querySelector(".nt");
+    const inp = l2.querySelector("input");
     if (openNote.has(i)) openNote.delete(i); else openNote.add(i);
-    l2.hidden = !openNote.has(i);
-    nt.classList.toggle("on", openNote.has(i));
-    nt.textContent = openNote.has(i) ? "▲" : "▼";
-    if (openNote.has(i)) l2.querySelector("input").focus();
+    const op = openNote.has(i), has = !!inp.value.trim();
+    l2.hidden = !op;
+    nt.classList.toggle("on", op);
+    nt.classList.toggle("set", has);
+    nt.querySelector(".cv").textContent = op ? "閉じる" : has ? "あり" : "＋";
+    if (op) inp.focus();
     return;
   }
   const b = e.target.closest("button[data-save]");
