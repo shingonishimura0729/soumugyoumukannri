@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <title>設計リマインド</title>
-<link rel="stylesheet" href="remind.css?v=2">
+<link rel="stylesheet" href="remind.css?v=3">
 <style>
 .qrow { border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 0; background: #fafaf7; }
 .qrow input.qn { width: 100%; box-sizing: border-box; font-size: 17px; }
@@ -21,9 +21,16 @@
 #tplEdit .te span { flex: 1; }
 #tplEdit .te input { flex: 1; min-width: 0; }
 @media (max-width: 480px) {
-  main { padding-left: 10px; padding-right: 10px; }
-  .card { padding: 10px; }
-  .it { font-size: 15px; }
+  .qrow { padding: 6px; margin: 6px 0; }
+  .qrow input.qn { font-size: 16px; }
+  .qline { gap: 4px; margin-top: 4px; flex-wrap: nowrap; }
+  .qline input.qd { flex: 1 1 auto; padding: 5px 4px; }
+  .qline .qck { font-size: 14px; gap: 2px; }
+  .qline .qck input { width: 22px; height: 22px; }
+  .qline button { padding: 5px 6px; font-size: 13px; }
+  .tplbar { gap: 4px; margin: 6px 0; }
+  .tplbar button { padding: 4px 8px; font-size: 13px; }
+  #qProp { margin: 4px 0 !important; }
 }
 </style>
 </head>

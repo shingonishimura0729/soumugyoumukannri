@@ -57,3 +57,29 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .ansrow input[type=text] { flex: 1; min-width: 140px; }
 .it button.tog { all: unset; cursor: pointer; color: var(--green); font-weight: 700; }
 .addnote { background: #fff8e5; border: 1px solid #e8d48a; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
+/* 12-01 携帯で1画面に多く出す（高さを詰める）。入力欄の文字は16px未満にすると iPhone が拡大するので16pxのまま */
+@media (max-width: 480px) {
+  body { font-size: 15px; line-height: 1.5; }
+  header { padding: 8px 12px; }
+  header h1 { font-size: 16px; }
+  main { padding: 8px 10px 60px; }
+  h2 { font-size: 15px; margin: 14px 0 6px; padding-left: 8px; border-left-width: 4px; }
+  .note, .sub { font-size: 12px; }
+  p.note { margin: 4px 0 6px; }
+  button, .btnlike { font-size: 14px; padding: 5px 10px; border-radius: 7px; }
+  button.big { font-size: 16px; padding: 10px; margin-top: 10px; }
+  input, select { padding: 5px 8px; border-radius: 7px; }
+  .tabs { gap: 4px; margin-bottom: 6px; }
+  .tab { padding: 6px 4px; }
+  .card { padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; }
+  .ttl { font-size: 15px; }
+  .row { gap: 6px; margin-top: 6px; }
+  .it { font-size: 14px; padding: 3px 0; }
+  .chk { gap: 8px; }
+  .chk .body { min-width: 0; }
+  .chk input[type=checkbox] { width: 22px; height: 22px; margin-top: 1px; }
+  .ansrow { flex-wrap: nowrap; gap: 4px; margin-top: 4px; }
+  .ansrow input[type=date] { flex: 0 0 auto; width: 124px; padding: 5px 4px; }
+  .ansrow input[type=text] { min-width: 0; padding: 5px 6px; }
+  .ansrow button { flex: none; padding: 5px 8px; }
+}
