@@ -31,7 +31,7 @@
 
     <div id="todoWrap"><h2>やること</h2><div id="todos"></div></div>
 
-    <p class="note">日付の前日と当日の朝にお知らせします。日付が決まっていないものは、決まるまで毎朝お知らせします。</p>
+    <p class="note">日付の前日・当日・過ぎた日と、日付が3日入っていないときは、1項目ずつ朝にお知らせします。日付が決まっていないものは、毎朝のまとめにも出ます。</p>
 
     <h2>まとめて</h2>
     <div id="doneArea"></div>
@@ -75,7 +75,7 @@ function say(s, err = false) {
 function render() {
   $("label").textContent = t.status === "done" ? "済" : "未済";
   $("property").textContent = t.property;
-  $("toWho").textContent = `${t.toName}さんへ（${t.roomTitle}）`;
+  $("toWho").textContent = `${t.toName}さんへ` + (t.roomTitle ? `（${t.roomTitle}）` : "");   // 部屋の名前が空なら（）は出さない
 
   const checks = t.checks || [], todos = t.todos || [];
   $("checkWrap").hidden = !checks.length;

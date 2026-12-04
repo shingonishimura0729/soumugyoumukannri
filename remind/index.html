@@ -37,6 +37,9 @@
   .tplbar button { padding: 4px 8px; font-size: 13px; }
   #qProp { margin: 4px 0 !important; }
 }
+/* 12-04 済の行の削除（西村さんの画面だけ） */
+.it.ok { grid-template-columns: 1.4em auto 1fr auto; align-items: center; }
+.it .idel { grid-column: 4; margin-left: 6px; padding: 2px 8px; font-size: 12px; border: 1px solid #c0392b; color: #c0392b; background: #fff; border-radius: 6px; }
 </style>
 </head>
 <body>
@@ -476,7 +479,22 @@ function say(t, err = false) {
 /* ---------- 一覧（人 → 物件） ---------- */
 function itemRow(t, kind, it, i) {
   const extra = [it.date ? dueLabel(it.date) : it.tbd ? "未定" : "", it.note].filter(Boolean).map(esc).join("　");
-  return `<div class="it ${it.done ? "ok" : ""}"><button class="tog mk" data-tog="${esc(t.id)}" data-kind="${kind}" data-i="${i}" title="印を付け外し">${it.done ? "■" : "□"}</button><span class="q">${esc(it.q)}</span>${extra ? `<span class="ans">${extra}</span>` : ""}</div>`;
+  return `<div class="it ${it.done ? "ok" : ""}"><button class="tog mk" data-tog="${esc(t.id)}" data-kind="${kind}" data-i="${i}" title="印を付け外し">${it.done ? "■" : "□"}</button><span class="q">${esc(it.q)}</span>${extra ? `<span class="ans">${extra}</span>` : ""}${it.done ? `<button type="button" class="idel" data-idel="${esc(t.id)}" data-kind="${kind}" data-i="${i}">削除</button>` : ""}</div>`;
+}
+
+/** 済（■）の項目を消す。kind/i を渡すとその1行、渡さなければカードの済を全部。項目が無くなればカードごと消す */
+async function deleteDoneItems(t, kind, i) {
+  const now = new Date().toISOString();
+  const keep = (k) => (t[k] || []).filter((x, j) => (kind ? !(k === kind && j === i) : !x.done));
+  const next = { checks: keep("checks"), todos: keep("todos") };
+  if (!next.checks.length && !next.todos.length) {
+    if (!confirm(`「${t.property}」の項目が無くなるので、カードごと消します。元に戻せません。よろしいですか？`)) return;
+    await deleteDoc(doc(db, "remindTasks", t.id));
+    say(`「${t.property}」を消しました。`);
+    return;
+  }
+  const st = allDone(next) ? "done" : "open";
+  await updateDoc(doc(db, "remindTasks", t.id), { ...next, status: st, doneAtISO: st === "done" ? (t.doneAtISO || now) : "", updatedAtISO: now });
 }
 
 function renderList() {
@@ -511,6 +529,7 @@ function renderList() {
           <a class="btnlike" href="${esc(taskUrl(t.id))}" target="_blank" rel="noopener">開く</a>
           ${t.status === "open" ? "" : `<button data-act="reopen" data-id="${esc(t.id)}">未済に戻す</button>`}
           <button data-act="quick" data-id="${esc(t.id)}">編集</button>
+          ${[...checks, ...todos].some((x) => x.done) ? `<button data-act="deldone" data-id="${esc(t.id)}" class="danger">済の項目をまとめて削除</button>` : ""}
           <button data-act="del" data-id="${esc(t.id)}" class="danger">消す</button>
         </div>
       </div>`;
@@ -522,8 +541,24 @@ $("showDone").addEventListener("change", renderList);
 $("list").addEventListener("click", async (e) => {
   const tg = e.target.closest("button[data-tog]");
   const b = e.target.closest("button[data-act]");
+  const dl = e.target.closest("button[data-idel]");
   const now = new Date().toISOString();
   try {
+    if (dl) {   // 済の1行を消す
+      const t = tasks.find((x) => x.id === dl.dataset.idel);
+      const it = t && (t[dl.dataset.kind] || [])[Number(dl.dataset.i)];
+      if (!it || !confirm(`「${it.q}」を削除します。元に戻せません。よろしいですか？`)) return;
+      await deleteDoneItems(t, dl.dataset.kind, Number(dl.dataset.i));
+      return;
+    }
+    if (b && b.dataset.act === "deldone") {
+      const t = tasks.find((x) => x.id === b.dataset.id);
+      if (!t) return;
+      const n = [...(t.checks || []), ...(t.todos || [])].filter((x) => x.done).length;
+      if (!confirm(`「${t.property}」の済の項目 ${n}件を削除します。元に戻せません。よろしいですか？`)) return;
+      await deleteDoneItems(t);
+      return;
+    }
     if (tg) {
       const t = tasks.find((x) => x.id === tg.dataset.tog), kind = tg.dataset.kind, i = Number(tg.dataset.i);
       const next = { ...t, [kind]: t[kind].map((x, j) => (j === i ? { ...x, done: !x.done } : x)) };
