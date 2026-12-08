@@ -244,6 +244,21 @@ service cloud.firestore {
         && request.resource.data.events.size() == 0;
       allow update: if ((isOwnerR() || isPcR()) && shapeOk(request.resource.data)) || publicEdit();
       allow delete: if isOwnerR();
+
+      /*
+       * 12-08 確認事項ごとの写真：remindTasks/{鍵}/images/{写真の番号}（{data: 縮めたJPEGの data URL, atISO}）
+       *   書く・消す：西村さんだけ。見る：番号を知っている人（項目の imgs に入っている）。一覧（list）は許さない
+       */
+      match /images/{imgId} {
+        allow get: if true;
+        allow create, update: if isOwnerR()
+          && imgId.size() >= 16 && imgId.size() <= 40
+          && request.resource.data.keys().hasOnly(['data', 'atISO'])
+          && request.resource.data.data is string
+          && request.resource.data.data.size() <= 900000
+          && request.resource.data.atISO is string && request.resource.data.atISO.size() <= 32;
+        allow delete: if isOwnerR();
+      }
     }
 
     match /remindRooms/{docId} {

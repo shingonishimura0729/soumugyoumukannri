@@ -132,3 +132,18 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 #saveBar #saveAll { flex: none; min-width: 120px; padding: 10px 18px; font-size: 16px; border-radius: 10px; }
 body.hasbar main { padding-bottom: 110px; }
 .chk1 .l2[hidden], #saveBar[hidden] { display: none; }
+
+/* 12-08 確認事項ごとの写真 */
+.thumbs { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.thumbs .th { position: relative; width: 64px; height: 64px; border-radius: 8px; overflow: hidden; border: 1px solid #ccd2bf; background: #eef0e8; cursor: zoom-in; }
+.thumbs .th img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.thumbs .th .rm { position: absolute; top: 2px; right: 2px; width: 22px; height: 22px; padding: 0; border-radius: 50%; border: 0; background: rgba(0,0,0,.6); color: #fff; font-size: 14px; line-height: 22px; cursor: pointer; }
+.thumbs .th.loading::after { content: "…"; position: absolute; inset: 0; display: grid; place-items: center; color: #777; }
+.qimgs { margin-top: 8px; border: 2px dashed #c9cfba; border-radius: 10px; padding: 8px; color: #6b725c; font-size: 13px; background: #fff; }
+.qimgs.over { border-color: #556529; background: #f1f4e8; }
+.qimgs .qadd { display: inline-flex; align-items: center; gap: 4px; padding: 6px 10px; border: 1px solid #556529; border-radius: 8px; color: #556529; background: #fff; cursor: pointer; font-size: 14px; }
+.qimgs .hint { margin-left: 8px; }
+.imgview { position: fixed; inset: 0; z-index: 1000; background: rgba(0,0,0,.88); display: grid; place-items: center; padding: 16px; }
+.imgview img { max-width: 100%; max-height: calc(100vh - 80px); object-fit: contain; }
+.imgview .close { position: absolute; top: calc(12px + env(safe-area-inset-top, 0px)); right: 16px; color: #fff; font-size: 16px; background: rgba(255,255,255,.15); padding: 6px 12px; border-radius: 8px; }
+.chip.ph { cursor: pointer; }
