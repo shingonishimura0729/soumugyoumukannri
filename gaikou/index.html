@@ -286,6 +286,24 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0;min-width:0;overflow-wrap:any
 .sroom,.dsub,.notice .meta{word-break:keep-all;overflow-wrap:anywhere}
 .month .empty{padding-right:72px}
 .rnote{word-break:keep-all;overflow-wrap:anywhere}
+@media (min-width:900px){.shell{max-width:96vw}}
+.month.wide .bar{font-size:.8rem}
+.month.wide .dnum,.month.wide .more,.month.wide .dows span{font-size:.8rem}
+.month.wide .more{line-height:14px}
+.sitebar{display:flex;align-items:center;gap:6px;flex-wrap:nowrap;min-width:0;flex:1 1 auto;width:100%}
+.sitebar>.chip{flex:0 0 auto}
+.sitesel{min-height:36px;max-width:100%;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 8px;font-size:16px;flex:1 1 0;min-width:8em;width:0}
+@media (min-width:900px){.sitesel{flex:0 1 360px;width:360px}}
+.oldck{flex:0 0 auto;display:inline-flex;align-items:center;gap:5px;font-size:.74rem;color:var(--muted);white-space:nowrap;min-height:36px}
+.oldck input{width:22px;height:22px;margin:0}
+.sheet .edel{margin-bottom:84px}
+.sheet-head.dh{flex-wrap:wrap;row-gap:8px}
+.sheet-head.dh h2{flex:1 1 calc(100% - 60px)}
+.sheet-head.dh .icon-btn{order:1}
+.sheet-head.dh .btn{order:2}
+.sheet-head.dh .btn.main{margin-left:auto}
+.sheet-head .hdel{flex:0 0 auto;padding:8px 12px;white-space:nowrap}
+.sheet-head .hdel.sure{font-size:.78rem}
 </style>
 
 <div class="shell">
@@ -351,7 +369,7 @@ const DEFAULT_SETTINGS={
   holidays:[]
 };
 const GROUPS={sekou:['kibou','shitei','kakutei'],nouhin:['nouhin_yotei','nouhin']};
-const S={events:new Map(),notices:[],settings:clone(DEFAULT_SETTINGS),view:'month',ym:null,gen:'すべて',site:'すべて',db:null,loaded:false};
+const S={events:new Map(),notices:[],settings:clone(DEFAULT_SETTINGS),view:'month',ym:null,gen:'すべて',site:(()=>{try{const v=(new URLSearchParams(location.search).get('site')||'').trim().replace(/[\s　]*(様邸|様)+[\s　]*$/,'').trim();return v?v+'様邸':'すべて'}catch(e){return 'すべて'}})(),showOld:false,db:null,loaded:false};
 function clone(o){return JSON.parse(JSON.stringify(o))}
 const pad=n=>String(n).padStart(2,'0');
 const K=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
@@ -490,7 +508,8 @@ function checkWarnings(ev){
 
 /* ===== 画面 ===== */
 function inGen(ev){return S.gen==='すべて'||ev.gen===S.gen||(isFuka(ev.label))}
-function filtered(){return [...S.events.values()].filter(ev=>inGen(ev)&&(S.site==='すべて'||ev.site===S.site||isFuka(ev.label)))}
+function siteKey(s){return String(s||'').replace(/[\s　]+/g,'')}
+function filtered(){return [...S.events.values()].filter(ev=>inGen(ev)&&(S.site==='すべて'||ev.site===S.site||(ev.site&&siteKey(ev.site)===siteKey(S.site))||isFuka(ev.label)))}
 function siteNames(gen){const set=new Set();S.settings.sites.forEach(s=>{if(!gen||gen==='すべて'||s.gen===gen)set.add(s.name)});for(const ev of S.events.values())if(ev.site&&(!gen||gen==='すべて'||ev.gen===gen))set.add(ev.site);return [...set]}
 function genOfSite(name){const s=S.settings.sites.find(x=>x.name===name);return s?s.gen||'':''}
 function renderChips(){
@@ -498,9 +517,15 @@ function renderChips(){
   const gens=S.settings.gens||[];if(S.gen!=='すべて'&&!gens.includes(S.gen))S.gen='すべて';
   ['すべて',...gens].forEach(n=>gb.append(h('button',{type:'button',class:'chip','aria-pressed':String(S.gen===n),onclick:()=>{S.gen=n;S.site='すべて';render()}},n==='すべて'?'元請すべて':n)));
   const box=document.getElementById('siteChips');box.replaceChildren();
-  const names=siteNames(S.gen);if(S.site!=='すべて'&&!names.includes(S.site))S.site='すべて';
-  box.hidden=!names.length;
-  ['すべて',...names].forEach(n=>box.append(h('button',{type:'button',class:'chip','aria-pressed':String(S.site===n),onclick:()=>{S.site=n;render()}},n==='すべて'?'物件すべて':n)));
+  const all=siteNames(S.gen);if(S.site!=='すべて'&&!all.includes(S.site)){const m=all.find(n=>siteKey(n)===siteKey(S.site));if(m)S.site=m}
+  const next={};for(const ev of S.events.values()){if(!ev.site||isFuka(ev.label))continue;const e=ev.e||ev.s;if(e>=TODAY&&(!next[ev.site]||ev.s<next[ev.site]))next[ev.site]=ev.s<TODAY?TODAY:ev.s}
+  const byNext=(a,b)=>next[a]<next[b]?-1:next[a]>next[b]?1:a.localeCompare(b,'ja');
+  let names=S.showOld?all.filter(n=>next[n]).sort(byNext).concat(all.filter(n=>!next[n]).sort((a,b)=>a.localeCompare(b,'ja'))):all.filter(n=>next[n]).sort((a,b)=>next[a]<next[b]?-1:next[a]>next[b]?1:a.localeCompare(b,'ja'));
+  if(S.site!=='すべて'&&!names.includes(S.site))names.unshift(S.site);
+  box.hidden=false;
+  const sel=h('select',{class:'sitesel','aria-label':'物件で絞り込む',onchange:e=>{S.site=e.target.value;render()}},h('option',{value:'すべて'},'物件すべて'+(names.length?'（'+names.length+'件）':'')),...names.map(n=>h('option',{value:n},n)));sel.value=S.site;
+  const ck=h('input',{type:'checkbox',checked:S.showOld,onchange:e=>{S.showOld=e.target.checked;render()}});
+  box.append(h('div',{class:'sitebar'},h('button',{type:'button',class:'chip','aria-pressed':String(S.site==='すべて'),onclick:()=>{S.site='すべて';render()}},'すべて'),sel,h('label',{class:'oldck'},ck,h('span',null,'終了も表示'))));
 }
 function render(){
   renderChips();
@@ -525,7 +550,8 @@ function monthView(){
   const topB=topEl?topEl.getBoundingClientRect().bottom:0,tabsT=tabsEl?tabsEl.getBoundingClientRect().top:0;
   const avail=(tabsT>0?tabsT:window.innerHeight)-Math.max(0,topB)-30;
   const weekH=Math.floor(avail/nW);let MAXL=4,compact=null;
-  if(avail>200&&weekH<126){const bh=weekH<90?14:weekH<105?16:18;MAXL=Math.max(1,Math.min(4,Math.floor((weekH-16-13-6)/(bh+2))));compact={bh,rows:'16px repeat('+MAXL+','+bh+'px) minmax(13px,1fr)',h:weekH};wrap.classList.add('compact');wrap.style.setProperty('--bh',bh+'px')}
+  if(avail>200&&(window.innerWidth>=900||weekH>=126)){const bh=weekH>=150?22:weekH>=105?20:weekH>=88?18:weekH>=72?16:14;const r1=weekH<88?16:18,r9=weekH<88?13:14;MAXL=Math.max(1,Math.min(10,Math.floor((weekH-r1-r9-4)/(bh+2))));compact={bh,rows:r1+'px repeat('+MAXL+','+bh+'px) minmax('+r9+'px,1fr)',h:weekH};wrap.classList.add('compact','wide');wrap.style.setProperty('--bh',bh+'px')}
+  else if(avail>200&&weekH<126){const bh=weekH<90?14:weekH<105?16:18;MAXL=Math.max(1,Math.min(4,Math.floor((weekH-16-13-6)/(bh+2))));compact={bh,rows:'16px repeat('+MAXL+','+bh+'px) minmax(13px,1fr)',h:weekH};wrap.classList.add('compact');wrap.style.setProperty('--bh',bh+'px')}
   for(let w=0;w<6;w++){
     const ws=new Date(ws0);ws.setDate(ws0.getDate()+w*7);if(w>0&&ws>last)break;
     const wsK=K(ws),weK=addD(wsK,6);const wsN=DN(wsK);
@@ -649,6 +675,7 @@ function whoSelect(id,st){return h('select',{id},h('option',{value:''},'選ん�
 function openSheet(...kids){const layer=document.getElementById('layer');layer.replaceChildren(h('div',{class:'backdrop',onclick:closeSheet}),h('div',{class:'sheet',role:'dialog','aria-modal':'true'},h('div',{class:'grip'}),...kids));const sh=layer.querySelector('.sheet');sh.setAttribute('tabindex','-1');sh.focus({preventScroll:true})}
 function closeSheet(){document.getElementById('layer').replaceChildren()}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
+function delBtn(ev,sureText,cls){return h('button',{type:'button',class:'btn danger'+(cls?' '+cls:''),onclick:e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent=sureText;return}b.disabled=true;deleteEvent(ev)}},'削除')}
 function head(title,...btns){return h('div',{class:'sheet-head'},h('h2',null,title),...btns,h('button',{type:'button',class:'icon-btn','aria-label':'閉じる',onclick:closeSheet},'×'))}
 
 function openDay(k){
@@ -694,7 +721,7 @@ function openDetail(id){
   }
   const cpDate=h('input',{type:'date',id:'cpDate',value:ev.s,'aria-label':'別の日にコピー（はじめの日）'});let cpArm='';
   const cpRow=(h('div',{class:'inline'},h('label',{class:'field'},h('span',{class:'clab'},'別の日にコピー（はじめの日）'),cpDate),h('button',{type:'button',class:'btn',onclick:()=>{if(!isValidDate(cpDate.value)){err.textContent='コピー先の日にちを選んでください。';return}{const len=DN(ev.e||ev.s)-DN(ev.s);const w=checkWarnings(Object.assign(clone(ev),{id:'_cp',s:cpDate.value,e:addD(cpDate.value,len)}));if(w.length&&cpArm!==cpDate.value){cpArm=cpDate.value;err.textContent=w.join('、')+'　このままコピーする場合は、もう一度「コピーする」を押してください。';return}}copyTo(ev,cpDate.value)}},'コピーする')));
-  const delRow=(h('div',{class:'btns dzone'},h('button',{type:'button',class:'btn danger',onclick:e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent='もう一度押すと削除（元に戻せません）';return}deleteEvent(ev)}},'削除')));
+  const delRow=(h('div',{class:'btns dzone'},delBtn(ev,'もう一度押すと削除（元に戻せません）')));
   const pn=plannedNotices(ev);
   const plan=pn.length?h('div',{class:'fcard dsec'},h('h3',null,'この先に送る知らせ'),h('p',{class:'dnote'},window.__GK_ROOMS?[h('span',{style:{display:'block'}},'この日の朝8時に、物件トークへ送ります'),h('span',{style:{display:'block'}},'（8時を過ぎて入れた分はすぐ送ります）')]:[h('span',{style:{display:'block'}},'LINE WORKS とつないだあと、'),h('span',{style:{display:'block'}},'この日に物件トークへ送ります')]),pn.map(([w,t])=>h('div',{class:'notice'},h('div',{class:'meta'},h('span',null,w)),h('pre',null,t)))):null;
   const hist=h('div',{class:'fcard dsec'},h('h3',null,'変更の記録'),h('div',{class:'hist dhist'},(ev.history||[]).slice().reverse().map(x=>h('div',{class:'hrow'},h('span',{class:'ht'},x.at),h('span',null,String(x.text||'').split('／').map((s,i)=>h('div',null,(i===0&&x.by?x.by+'　':'')+s)))))));
@@ -702,7 +729,7 @@ function openDetail(id){
   const cmts=h('div',{class:'fcard dsec'},h('h3',null,'コメント'),(ev.comments||[]).map(c=>h('div',{class:'cmt'},h('small',null,(c.by?c.by+'　':'')+c.at),c.text)),
     h('div',{class:'inline'},h('label',{class:'field'},h('span',{style:{wordBreak:'keep-all',overflowWrap:'anywhere'}},(quiet(ev)||ev.notify===false)?'コメントは記録だけです（トークへは送りません）':'物件トークにも送る文として残ります'),cIn),h('button',{type:'button',class:'btn',onclick:()=>addComment(ev,cIn.value)},'送る')));
   openSheet(h('div',{class:'colorband',style:{background:L.c}}),
-    head(dispTitle(ev),h('button',{type:'button',class:'btn main',onclick:()=>openForm(ev)},'編集')),
+    (()=>{const x=head(dispTitle(ev),h('button',{type:'button',class:'btn main',onclick:()=>openForm(ev)},'編集'),delBtn(ev,'もう一度','hdel'));x.classList.add('dh');return x})(),
     stepsBar(ev)||h('div',null,h('span',{class:'tag',style:{color:L.c,borderColor:L.c}},L.name)),
     warns.length?h('p',{class:'warnbox'},warns.join('\n')):null,h('div',{class:'fcard'},info),err,...parts,h('div',{class:'fcard dsec'},cpRow),plan,cmts,hist,delRow);
 }
@@ -815,6 +842,7 @@ function openForm(orig,dayKey,presetLabel){
     h('div',{class:'fcard'},titleWrap,quick),
     h('div',{class:'fcard'},h('label',{class:'crow col'},h('span',{class:'clab'},'メモ'),memo)),
     h('div',{class:'fcard'},notifyWrap),
+    orig?h('div',{class:'btns dzone edel'},delBtn(orig,'もう一度押すと削除（元に戻せません）')):null,
     warnP,err,h('div',{class:'btns fsave'},save,h('button',{type:'button',class:'btn',onclick:()=>orig?openDetail(orig.id):closeSheet()},'やめる')));
 }
 
@@ -844,7 +872,9 @@ async function copyTo(ev,k){
   const x=clone(ev);const len=DN(ev.e||ev.s)-DN(ev.s);x.id=newId('e');if(isN(x.label)){x.label='kibou';x.place=''}x.s=k;x.e=addD(k,len);x.inst='';x.works=(x.works||[]).map(w=>({t:w.t,d:'',id:newId('w')}));x.comments=[];x.history=[];x.ng=null;pushHist(x,'コピーして登録');x.createdAt=x.updatedAt=new Date().toISOString();
   await saveEvent(x);yobiToast(x);if(x.notify!==false&&!quiet(x))await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'登録',text:createText(x)+whoIn(),sample:!!x.sample});if(x.notify!==false&&!quiet(x))for(const y of delivDiff(null,x))await addNotice({site:x.site,gen:'',evId:x.id,by:byLabel(me()),type:'納品日',text:y.text,sample:!!x.sample});openDetail(x.id);
 }
-async function deleteEvent(ev){
+async function deleteEvent(ev0){
+  if(!S.events.has(ev0.id)||S.deleting===ev0.id)return; // 続けて押しても1回だけ（取りやめの文を重ねない）
+  S.deleting=ev0.id;const ev=S.events.get(ev0.id)||ev0; // 開いた後に別の端末で変わっていても最新の中身で
   if(ev.notify!==false&&!quiet(ev))await addNotice({site:ev.site,gen:ev.gen,by:byLabel(me()),type:'取りやめ',text:cancelText(ev),sample:!!ev.sample});
   await removeEvent(ev.id);closeSheet();
 }
