@@ -933,6 +933,58 @@ window.__gkRoomsChanged=()=>{if(!document.getElementById('layer').children.lengt
 #gkMsg.err{color:#c0392b}
 .gk-btn{min-height:44px;border-radius:10px;border:none;background:#556529;color:#fff;font-weight:700;padding:0 18px;font-size:1rem}
 </style>
+<div id="gkInapp" class="gk-inapp" hidden>
+  <div class="gk-card">
+    <div class="gk-title">ブラウザで開いてください</div>
+    <p class="gk-p">LINE WORKS の中の画面では使えません。<br><span id="gkInappBr">Safari</span> で開き直してください。</p>
+    <button type="button" id="gkReopen" class="gk-btn gk-wide">Safari で開き直す</button>
+    <div class="gk-row">
+      <button type="button" id="gkHowBtn" class="gk-sub" aria-expanded="false">開き方の説明を見る</button>
+      <button type="button" id="gkVideoBtn" class="gk-sub" aria-expanded="false">開き方の動画を見る</button>
+    </div>
+    <ol id="gkHow" class="gk-how" hidden>
+      <li>画面の<b>右下の共有のマーク（四角から上向きの矢印）</b>を押す<img src="howto/step1.jpg" alt="右下の共有のマークに赤い丸" class="gk-shot" loading="lazy"></li>
+      <li>出てきたメニューの<b>「ブラウザで開く」</b>を押す<img src="howto/step2.jpg" alt="メニューのブラウザで開くに赤い丸" class="gk-shot" loading="lazy"></li>
+      <li>Safari でカレンダーが開いたら、会社の Google アカウントでログイン</li>
+    </ol>
+    <div id="gkVideoBox" hidden><video id="gkVideo" class="gk-video" controls playsinline preload="none" src="howto/open-in-browser.mp4"></video></div>
+    <button type="button" id="gkCopy" class="gk-link">うまくいかないときは：アドレスをコピーする</button>
+    <p id="gkCopied" class="gk-p gk-small" hidden>コピーしました。Safari を開いて、上の欄に貼り付けてください。</p>
+    <input id="gkUrl" class="gk-url" readonly hidden aria-label="このページのアドレス">
+  </div>
+</div>
+<script>
+/* LINE WORKS などアプリの中の画面で開かれたら、カレンダーを出さずに案内だけを出す（本人 12-09） */
+(function(){var ua=navigator.userAgent||'';var ios=/iPhone|iPad|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);var android=/Android/.test(ua);
+var standalone=navigator.standalone===true||(window.matchMedia&&matchMedia('(display-mode: standalone)').matches);
+var inApp=!standalone&&(/LINEWORKS|worksmobile|\bLine\/|FBAN|FBAV|Instagram/i.test(ua)||(ios&&!/Safari\//.test(ua))||(android&&/;\s*wv\)/.test(ua)));
+if(!inApp)return;var $=function(i){return document.getElementById(i)};
+$('gkInapp').hidden=false;document.documentElement.classList.add('gk-inapp-on');
+if(android){$('gkReopen').textContent='Chrome で開き直す';$('gkInappBr').textContent='Chrome';$('gkCopied').textContent='コピーしました。Chrome を開いて、上の欄に貼り付けてください。';$('gkVideoBtn').hidden=true;$('gkHow').replaceChildren();['この画面のメニュー（右上の「︙」や共有のマーク）を押す','「ブラウザで開く」を押す','Chrome でカレンダーが開いたら、会社の Google アカウントでログイン'].forEach(function(s){var li=document.createElement('li');li.textContent=s;$('gkHow').appendChild(li)})}
+$('gkReopen').onclick=function(){var u=location.href;location.href=android?('intent://'+location.host+location.pathname+location.search+'#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url='+encodeURIComponent(location.href)+';end'):('x-safari-'+u)};
+$('gkHowBtn').onclick=function(){var h=$('gkHow');h.hidden=!h.hidden;this.setAttribute('aria-expanded',String(!h.hidden));this.textContent=h.hidden?'開き方の説明を見る':'説明を閉じる'};
+$('gkVideoBtn').onclick=function(){var b=$('gkVideoBox');b.hidden=!b.hidden;this.setAttribute('aria-expanded',String(!b.hidden));this.textContent=b.hidden?'開き方の動画を見る':'動画を閉じる';if(b.hidden)$('gkVideo').pause();else{try{$('gkVideo').play()}catch(e){}}};
+$('gkCopy').onclick=function(){var u=location.href;function done(){$('gkCopied').hidden=false}function show(){var i=$('gkUrl');i.value=u;i.hidden=false;i.focus();i.select();$('gkCopied').textContent='下の欄を長押しして「すべてを選択」→「コピー」し、'+$('gkInappBr').textContent+' の上の欄に貼り付けてください。';$('gkCopied').hidden=false}if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(u).then(done,show)}else{show()}};
+})();
+</script>
+<style>
+.gk-inapp{position:fixed;inset:0;z-index:200;background:var(--bg,#f5f5f0);display:flex;align-items:flex-start;justify-content:center;padding:16px;overflow:auto}
+.gk-inapp[hidden]{display:none!important}
+.gk-inapp .gk-card{margin:auto 0}
+html.gk-inapp-on body{overflow:hidden}
+.gk-p{font-size:.92rem;color:var(--muted,#666);margin:0 0 16px;line-height:1.6}
+.gk-small{font-size:.8rem;margin:8px 0 0}
+.gk-wide{width:100%}
+.gk-row{display:flex;gap:8px;margin-top:10px}
+.gk-sub{flex:1;min-height:44px;border-radius:10px;border:1px solid var(--line,#ddd);background:var(--surface,#fff);color:inherit;font-size:.88rem;display:inline-flex;align-items:center;justify-content:center;text-decoration:none;padding:0 8px}
+.gk-how{text-align:left;margin:14px 0 0;padding-left:1.4em;font-size:.9rem;line-height:1.7}
+.gk-how li{margin-bottom:10px}
+.gk-shot{display:block;width:100%;max-width:240px;margin:6px auto 0;border:1px solid var(--line,#ddd);border-radius:10px}
+.gk-video{display:block;width:100%;max-width:280px;margin:14px auto 0;border-radius:10px;background:#000}
+.gk-inapp .gk-card{max-height:none}
+.gk-url{display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:40px;border:1px solid var(--line,#ddd);border-radius:8px;padding:0 8px;font-size:16px}
+.gk-link{margin-top:14px;background:none;border:none;color:var(--muted,#666);text-decoration:underline;font-size:.8rem;min-height:36px}
+</style>
 <script type="module">
 /* ログイン → Firestore を claude.use('db') と同じ形でアプリへ渡す */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";

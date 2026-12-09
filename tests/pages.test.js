@@ -64,6 +64,14 @@ for (const page of PAGES) {
       execFileSync(process.execPath, ["--check", out], { stdio: "pipe" });
     });
 
+    it("ふつうの <script>（module 以外）も構文が通る", () => {
+      // 組み立てでテンプレート文字列に入れた正規表現の「\」が消える事故（外構 12-09）を拾う
+      const classic = [...html.matchAll(/<script(?![^>]*\b(?:type="module"|src=))[^>]*>([\s\S]*?)<\/script>/g)];
+      for (const [, code] of classic) {
+        assert.doesNotThrow(() => new Function(code), `構文エラーのある <script>: ${code.slice(0, 80)}`);
+      }
+    });
+
     it("触っている id がすべて HTML にある", () => {
       const declared = new Set(
         [...html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
