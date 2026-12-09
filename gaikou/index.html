@@ -8,6 +8,8 @@
 /* アプリより先に動く：claude.use('db') の代わりを用意する（ログインが済むと中身が届く） */
 (function(){let ok;const ready=new Promise(r=>{ok=r});window.__gkResolveDb=ok;
 window.claude={use:n=>n==='db'?ready:Promise.resolve(null)};})();
+/* 使い方の動画（toolsguide-videogaikou-guide で作る。作り直したら目次もここを直す） */
+window.__GK_GUIDE={src:"howto/guide.mp4",chapters:[{"no":1,"title":"はじめに","start":0},{"no":2,"title":"カレンダーの見方","start":43.7},{"no":3,"title":"予定を入れる","start":81.6},{"no":4,"title":"予定を見る・直す","start":141.3},{"no":5,"title":"予定を消す","start":172.7},{"no":6,"title":"予定リストと送る文","start":187},{"no":7,"title":"物件トークへの知らせ","start":200.6}]};
 </script>
 </head>
 <body>
@@ -304,6 +306,18 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0;min-width:0;overflow-wrap:any
 .sheet-head.dh .btn.main{margin-left:auto}
 .sheet-head .hdel{flex:0 0 auto;padding:8px 12px;white-space:nowrap}
 .sheet-head .hdel.sure{font-size:.78rem}
+.top-row #guideBtn{margin-left:auto;height:44px;font-size:.82rem;padding:0 10px;white-space:nowrap}
+.top-row #todayBtn{white-space:nowrap}
+#guideBtn .gq{display:none}
+@media (max-width:360px){.top-row #guideBtn{flex:0 0 44px;width:44px;padding:0;border-radius:50%;font-size:1.05rem;font-weight:700}#guideBtn .gl{display:none}#guideBtn .gq{display:inline}}
+@media (max-width:340px){.top-row{gap:2px}.top-row #title{font-size:1rem;white-space:nowrap;letter-spacing:-.02em}.top-row #todayBtn{padding:0 6px;margin-left:2px}.top-row .icon-btn#prev,.top-row .icon-btn#next{flex:0 0 40px;width:40px}}
+.gvideo{display:block;width:100%;max-width:360px;max-height:56vh;margin:8px auto 10px;border-radius:10px;background:#000}
+.ghint{margin:4px 0 0;font-size:.85rem;color:var(--muted)}
+.glist{display:flex;flex-direction:column;gap:6px;padding-bottom:12px}
+.gch{display:flex;align-items:center;gap:10px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--surface);padding:0 12px;text-align:left;font-size:.92rem}
+.gno{flex:0 0 auto;width:24px;height:24px;border-radius:50%;background:var(--accent);color:#fff;font-size:.8rem;display:inline-flex;align-items:center;justify-content:center}
+.gtt{flex:1;min-width:0}
+.gtm{flex:0 0 auto;color:var(--muted);font-size:.8rem}
 </style>
 
 <div class="shell">
@@ -313,6 +327,7 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0;min-width:0;overflow-wrap:any
       <h1 id="title">外構工程カレンダー</h1>
       <button class="icon-btn" id="next" type="button" aria-label="次の月">›</button>
       <button class="icon-btn" id="todayBtn" type="button">今日</button>
+      <button class="icon-btn" id="guideBtn" type="button" hidden aria-label="使い方の動画"><span class="gl">使い方</span><span class="gq" aria-hidden="true">?</span></button>
     </div>
     <div class="chips" id="genChips" aria-label="元請で絞り込む" hidden></div>
     <div class="chips sub" id="siteChips" aria-label="物件で絞り込む"></div>
@@ -402,7 +417,7 @@ function normEv(x){const was=x.label;if(x.s&&x.e&&x.e<x.s)x.e=x.s;['title','plac
 function roomsList(){return Array.isArray(window.__GK_ROOMS)?window.__GK_ROOMS:[]}
 function normRoom(s){return String(s||'').normalize('NFKC').replace(/[\s\u3000]/g,'').replace(/[\u26A0\uFE0F]|\uD83C\uDD7F/g,'')}
 function roomName(title){let s=String(title||'').replace(/【[^】]*】/g,'');s=s.replace(/^[\s\S]*(\u26A0\uFE0F?|\uD83C\uDD7F\uFE0F?)/,'');const m=s.match(/^([\s\S]*様)邸?/);if(m)return stripSama(m[1].trim());s=s.replace(/[\s\u3000]*(外構工事|改修工事|工事)[\s\S]*$/,'').trim().replace(/邸$/,'');return stripSama(s)}
-function siteRoom(site){const k=normRoom(stripSama(site));const e=(S.settings.sites||[]).find(x=>x.name===site)||(S.settings.sites||[]).find(x=>x.roomId&&normRoom(stripSama(x.name))===k);return e&&e.roomId?{channelId:e.roomId,title:e.roomTitle||''}:null}
+function siteRoom(site){const k=normRoom(stripSama(site));const e=(S.settings.sites||[]).find(x=>x.name===site)||(S.settings.sites||[]).find(x=>x.roomId&&normRoom(stripSama(x.name))===k);if(!e||!e.roomId)return null;const live=(window.__GK_ROOMS||[]).find(r=>r.channelId===e.roomId);return {channelId:e.roomId,title:(live&&live.title)||e.roomTitle||''}}
 function stripSama(s){return String(s||'').trim().replace(/(様邸|様)$/,'').trim()}
 function dispTitle(ev){if(isFuka(ev.label))return '×他物件'+(ev.title&&!['×他物件','他物件施工分','入れない日','自社施工分'].includes(ev.title)?' '+ev.title:'');return (ev.kari?'(仮)':'')+(ev.site?ev.site+' ':'')+abbrTitle(ev)}
 
@@ -673,7 +688,12 @@ function whoSelect(id,st){return h('select',{id},h('option',{value:''},'選ん�
 
 /* ===== シート ===== */
 function openSheet(...kids){const layer=document.getElementById('layer');layer.replaceChildren(h('div',{class:'backdrop',onclick:closeSheet}),h('div',{class:'sheet',role:'dialog','aria-modal':'true'},h('div',{class:'grip'}),...kids));const sh=layer.querySelector('.sheet');sh.setAttribute('tabindex','-1');sh.focus({preventScroll:true})}
-function closeSheet(){document.getElementById('layer').replaceChildren()}
+function closeSheet(){const L=document.getElementById('layer');L.querySelectorAll('video').forEach(v=>{try{v.pause()}catch(e){}});L.replaceChildren()}
+// 使い方の動画（目次から章を選んで再生。本人 12-09）
+function openGuide(){const G=window.__GK_GUIDE;if(!G||!G.src)return;const v=h('video',{class:'gvideo',src:G.src,controls:true,playsinline:true,preload:'metadata'});
+  const fmt=s=>Math.floor(s/60)+':'+String(Math.floor(s%60)).padStart(2,'0');
+  const list=h('div',{class:'glist'},...(G.chapters||[]).map(c=>h('button',{type:'button',class:'gch',onclick:()=>{try{v.scrollIntoView({block:'start',behavior:'smooth'});v.currentTime=Number(c.start)||0;v.play()}catch(e){}}},h('span',{class:'gno'},String(c.no)),h('span',{class:'gtt'},c.title),h('span',{class:'gtm'},fmt(Number(c.start)||0)))));
+  openSheet(head('使い方の動画'),h('p',{class:'ghint'},'見たい章を押すと、そこから流れます。'),v,list)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
 function delBtn(ev,sureText,cls){return h('button',{type:'button',class:'btn danger'+(cls?' '+cls:''),onclick:e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent=sureText;return}b.disabled=true;deleteEvent(ev)}},'削除')}
 function head(title,...btns){return h('div',{class:'sheet-head'},h('h2',null,title),...btns,h('button',{type:'button',class:'icon-btn','aria-label':'閉じる',onclick:closeSheet},'×'))}
@@ -910,6 +930,7 @@ window.__gkRoomsChanged=()=>{if(!document.getElementById('layer').children.lengt
   document.getElementById('prev').onclick=()=>{S.ym.m--;if(S.ym.m<0){S.ym.m=11;S.ym.y--}render()};
   document.getElementById('next').onclick=()=>{S.ym.m++;if(S.ym.m>11){S.ym.m=0;S.ym.y++}render()};
   {let sx=0,sy=0,ok=false;const m=document.getElementById('main');m.addEventListener('touchstart',e=>{if(e.touches.length!==1){ok=false;return}ok=true;sx=e.touches[0].clientX;sy=e.touches[0].clientY},{passive:true});m.addEventListener('touchend',e=>{if(!ok||S.view!=='month'||document.getElementById('layer').children.length)return;ok=false;const t=e.changedTouches[0],dx=t.clientX-sx,dy=t.clientY-sy;if(Math.abs(dx)>60&&Math.abs(dy)<Math.abs(dx)*0.6)document.getElementById(dx<0?'next':'prev').click()},{passive:true})}
+  {const gb=document.getElementById('guideBtn');if(window.__GK_GUIDE&&window.__GK_GUIDE.src){gb.hidden=false;gb.onclick=openGuide}}
   document.getElementById('todayBtn').onclick=()=>{const t=new Date();S.ym={y:t.getFullYear(),m:t.getMonth()};render()};
   document.getElementById('fab').onclick=()=>openForm(null,null);
   document.querySelectorAll('#tabs button').forEach(b=>b.onclick=()=>{S.view=b.dataset.v;render();window.scrollTo(0,0)});
@@ -920,8 +941,14 @@ window.__gkRoomsChanged=()=>{if(!document.getElementById('layer').children.lengt
 <div id="gkGate" class="gk-gate">
   <div class="gk-card">
     <div class="gk-title">外構工程カレンダー</div>
-    <p id="gkMsg">会社の Google アカウント（@archigarden.net）でログインすると使えます。</p>
+    <p id="gkMsg">Google アカウントでログインしてください。<br>会社の外の方は、ログインのあと利用の申請をしてください。</p>
     <button type="button" id="gkLogin" class="gk-btn">Google でログイン</button>
+    <div id="gkApply" class="gk-apply" hidden>
+      <label class="gk-lab" for="gkName">お名前または業者名（必須）</label>
+      <input id="gkName" class="gk-in" maxlength="40" autocomplete="name" placeholder="例：〇〇外構">
+      <button type="button" id="gkApplyBtn" class="gk-btn gk-wide">利用を申請する</button>
+    </div>
+    <button type="button" id="gkOut" class="gk-link" hidden>別の Google アカウントにする</button>
   </div>
 </div>
 <style>
@@ -929,9 +956,12 @@ window.__gkRoomsChanged=()=>{if(!document.getElementById('layer').children.lengt
 .gk-gate[hidden]{display:none!important}
 .gk-card{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:22px 18px;max-width:360px;width:100%;text-align:center}
 .gk-title{font-weight:700;font-size:1.15rem;margin-bottom:8px}
-#gkMsg{font-size:.9rem;color:var(--muted,#666);margin:0 0 14px}
+#gkMsg{font-size:.9rem;color:var(--muted,#666);margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere;word-break:normal}
 #gkMsg.err{color:#c0392b}
-.gk-btn{min-height:44px;border-radius:10px;border:none;background:#556529;color:#fff;font-weight:700;padding:0 18px;font-size:1rem}
+.gk-apply{text-align:left;margin-top:6px}
+.gk-lab{display:block;font-size:.85rem;font-weight:700;margin:0 0 6px}
+.gk-in{display:block;width:100%;box-sizing:border-box;min-height:44px;border:1px solid var(--line,#ddd);border-radius:10px;padding:0 10px;font-size:16px;margin-bottom:10px}
+.gk-btn{min-width:200px;min-height:44px;border-radius:10px;border:none;background:#556529;color:#fff;font-weight:700;padding:0 18px;font-size:1rem}
 </style>
 <div id="gkInapp" class="gk-inapp" hidden>
   <div class="gk-card">
@@ -1023,13 +1053,38 @@ $("gkLogin").addEventListener("click", async () => {
   catch (e) { if (e.code !== "auth/popup-closed-by-user") msg("ログインできませんでした（" + e.code + "）", true); }
 });
 
-let started = false;
+$("gkOut").addEventListener("click", () => signOut(auth).then(() => location.reload()));
+$("gkApplyBtn").addEventListener("click", async () => {
+  const u = auth.currentUser; const name = $("gkName").value.trim();
+  if (!u) return;
+  if (!name) { msg("お名前または業者名を入れてください。", true); $("gkName").focus(); return; }
+  $("gkApplyBtn").disabled = true;
+  try {
+    await setDoc(doc(db, "gkAccess", u.uid), { name: name.slice(0, 40), email: u.email || "", status: "申請中", requestedAt: new Date().toISOString() });
+  } catch (e) { msg("申請を送れませんでした。もう一度お試しください（" + (e.code || e.message) + "）", true); $("gkApplyBtn").disabled = false; }
+});
+
+let started = false, watching = false;
+// 会社の外の人：申請の状態を見て、承認されたら自動で開く（12-09 本人決定）
+function watchAccess(user) {
+  if (watching) return; watching = true;
+  $("gkLogin").hidden = true; $("gkOut").hidden = false;
+  onSnapshot(doc(db, "gkAccess", user.uid), (s) => {
+    const st = s.exists() ? s.data().status : "";
+    $("gkApply").hidden = st !== "";
+    if (!st) { $("gkApplyBtn").disabled = false; msg("まだ使えるようになっていません。\n（" + user.email + "）\nお名前または業者名を入れて、利用を申請してください。アーキガーデンの西村が承認すると使えます。"); }
+    else if (st === "申請中") msg("申請しました（" + s.data().name + "）。西村が承認すると、この画面が自動で開きます。閉じても大丈夫です。");
+    else if (st === "承認") startApp(user);
+    else msg("申請は承認されませんでした。アーキガーデンの西村へご連絡ください。", true);
+  }, (e) => msg("申請の状態を読めませんでした（" + (e.code || e.message) + "）", true));
+}
+
 onAuthStateChanged(auth, (user) => {
   if (!user) { $("gkGate").hidden = false; return; }
-  if (!/@archigarden\.(net|co\.jp)$/.test(user.email || "")) {
-    msg("このアカウント（" + user.email + "）では使えません。会社の Google アカウントでログインし直してください。", true);
-    signOut(auth); return;
-  }
+  if (!/@archigarden\.(net|co\.jp)$/.test(user.email || "")) { watchAccess(user); return; }
+  startApp(user);
+});
+function startApp(user) {
   $("gkGate").hidden = true;
   if (started) return;
   started = true;
@@ -1040,7 +1095,7 @@ onAuthStateChanged(auth, (user) => {
     if (window.__gkRoomsChanged) window.__gkRoomsChanged();
   }, () => { window.__GK_ROOMS = []; });
   window.__gkResolveDb(shim);
-});
+}
 </script>
 </body>
 </html>
