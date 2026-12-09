@@ -164,8 +164,10 @@ describe("公開リポジトリとしての約束", () => {
      * 外構工程カレンダー（gk*）の一覧は、会社の Google アカウント（ドメインと確認済みメールを検める）と
      * PCの専用アカウントだけに許す。画面は予定・送る文を一覧で購読するので、一覧が要る。
      * こちらはURLの鍵で守るページではなく、ログインで守るページ。
+     * 12-09 から、会社の外の人も「申請 → 西村がトークのボタンで承認」した人（gkAccess の status が「承認」）は
+     * canGk() で読み書きできる。承認していない Google アカウントは一覧を取れない。
      */
-    const ALLOWED_LIST = new Set(["isOwnerR() || isPcR()", "isStaffGk() || isPcGk()"]);
+    const ALLOWED_LIST = new Set(["isOwnerR() || isPcR()", "isStaffGk() || isPcGk()", "canGk() || isPcGk()"]);
     for (const [, actions, condition] of allows) {
       if (/\blist\b/.test(actions)) {
         if (ALLOWED_LIST.has(condition.trim())) continue;

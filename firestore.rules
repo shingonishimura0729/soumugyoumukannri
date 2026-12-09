@@ -318,17 +318,48 @@ service cloud.firestore {
     function isPcGk() {
       return request.auth != null && request.auth.uid == '9M3qau8KT9REqhlFV4B7DVTG7yE3';
     }
+    // 会社の外の人（業者さんなど）：Google でログインして申請し、西村がトークのボタンで承認した人だけ（12-09 本人決定）
+    function isApprovedGk() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && exists(/databases/$(database)/documents/gkAccess/$(request.auth.uid))
+        && get(/databases/$(database)/documents/gkAccess/$(request.auth.uid)).data.status == '承認';
+    }
+    function canGk() {
+      return isStaffGk() || isApprovedGk();
+    }
+    match /gkAccess/{uid} {
+      // 申請した本人は自分の分だけ読める。一覧は会社と PC だけ
+      allow get: if (request.auth != null && request.auth.uid == uid) || isStaffGk() || isPcGk();
+      allow list: if isStaffGk() || isPcGk();
+      // 申請：本人が「申請中」でだけ作れる。名前（業者名）は必須
+      allow create: if request.auth != null && request.auth.uid == uid
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.resource.data.keys().hasOnly(['name', 'email', 'status', 'requestedAt'])
+        && request.resource.data.status == '申請中'
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 1 && request.resource.data.name.size() <= 40
+        && !request.resource.data.name.matches('(?s).*[\n\r].*')
+        && request.resource.data.email == request.auth.token.email
+        && request.resource.data.requestedAt is string && request.resource.data.requestedAt.size() <= 40;
+      // 承認・否認は PC（トークのボタンの答え）か会社の人だけ
+      allow update: if (isPcGk()
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'notifiedAt', 'decidedAt', 'code'])
+          && request.resource.data.status in ['申請中', '承認', '承認しない'])
+        || isStaffGk();
+      allow delete: if isStaffGk();
+    }
     match /gkEvents/{id} {
-      allow get, list: if isStaffGk() || isPcGk();
-      allow create, update: if isStaffGk()
+      allow get, list: if canGk() || isPcGk();
+      allow create, update: if canGk()
         && id.size() >= 2 && id.size() <= 64
         && request.resource.data.keys().size() <= 40
         && request.resource.data.s is string && request.resource.data.s.size() == 10;
-      allow delete: if isStaffGk();
+      allow delete: if canGk();
     }
     match /gkNotices/{id} {
-      allow get, list: if isStaffGk() || isPcGk();
-      allow create: if isStaffGk()
+      allow get, list: if canGk() || isPcGk();
+      allow create: if canGk()
         && id.size() >= 2 && id.size() <= 64
         && request.resource.data.keys().size() <= 20
         && request.resource.data.status == '送信待ち'
@@ -339,12 +370,12 @@ service cloud.firestore {
       allow delete: if isStaffGk();
     }
     match /gkSettings/{id} {
-      allow get, list: if isStaffGk() || isPcGk();
-      allow create, update: if isStaffGk() && id == 'main';
+      allow get, list: if canGk() || isPcGk();
+      allow create, update: if canGk() && id == 'main';
       allow delete: if false;
     }
     match /gkRooms/{id} {
-      allow get, list: if isStaffGk() || isPcGk();
+      allow get, list: if canGk() || isPcGk();
       allow create, update: if isPcGk() && id == 'main'
         && request.resource.data.keys().hasOnly(['rooms', 'updatedAtISO'])
         && request.resource.data.rooms is list && request.resource.data.rooms.size() <= 500;
