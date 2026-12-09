@@ -303,6 +303,54 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
+    /* 外構工程カレンダー（12-09 claude.ai の公開ページから移す。お客様の氏名入りなので公開しない）
+     *   gkEvents/{予定のID}   … 予定。会社の Google アカウントの人が画面で書く。PCは読む
+     *   gkNotices/{知らせのID} … 物件トークへ送る文。画面が「送信待ち」で作り、PC（lw_report/gaikou.py）が送って状態を書く
+     *   gkSettings/main       … 物件と送る部屋の結びつき・色ラベルなど。画面が書く
+     *   gkRooms/main          … アーキリマインドの入っている「⚠️〇〇様邸」の部屋の一覧。PCが毎朝書く
+     * 読み書きできるのは会社の Google アカウント（@archigarden.net／.co.jp）と PC 用アカウントだけ */
+    function isStaffGk() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email.matches('.*@archigarden[.](net|co[.]jp)$');
+    }
+    function isPcGk() {
+      return request.auth != null && request.auth.uid == '9M3qau8KT9REqhlFV4B7DVTG7yE3';
+    }
+    match /gkEvents/{id} {
+      allow get, list: if isStaffGk() || isPcGk();
+      allow create, update: if isStaffGk()
+        && id.size() >= 2 && id.size() <= 64
+        && request.resource.data.keys().size() <= 40
+        && request.resource.data.s is string && request.resource.data.s.size() == 10;
+      allow delete: if isStaffGk();
+    }
+    match /gkNotices/{id} {
+      allow get, list: if isStaffGk() || isPcGk();
+      allow create: if isStaffGk()
+        && id.size() >= 2 && id.size() <= 64
+        && request.resource.data.keys().size() <= 20
+        && request.resource.data.status == '送信待ち'
+        && request.resource.data.text is string && request.resource.data.text.size() <= 4000;
+      // PC は送った結果だけを書く
+      allow update: if isPcGk()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sentAt', 'sendError', 'roomTitle']);
+      allow delete: if isStaffGk();
+    }
+    match /gkSettings/{id} {
+      allow get, list: if isStaffGk() || isPcGk();
+      allow create, update: if isStaffGk() && id == 'main';
+      allow delete: if false;
+    }
+    match /gkRooms/{id} {
+      allow get, list: if isStaffGk() || isPcGk();
+      allow create, update: if isPcGk() && id == 'main'
+        && request.resource.data.keys().hasOnly(['rooms', 'updatedAtISO'])
+        && request.resource.data.rooms is list && request.resource.data.rooms.size() <= 500;
+      allow delete: if false;
+    }
+
     // ここに書いていないものは全部拒否
     match /{document=**} {
       allow read, write: if false;

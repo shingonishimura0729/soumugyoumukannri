@@ -22,7 +22,7 @@ import { describe, it } from "node:test";
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /** 画面として確かめるもの */
-const PAGES = ["renraku/index.html", "shokusai/index.html", "shokusai/share.html", "mind/index.html", "remind/index.html", "remind/t.html", "remind/p.html"];
+const PAGES = ["renraku/index.html", "shokusai/index.html", "shokusai/share.html", "mind/index.html", "remind/index.html", "remind/t.html", "remind/p.html", "gaikou/index.html"];
 
 /** ファイルが export している名前を集める */
 function exportsOf(file) {
@@ -152,7 +152,12 @@ describe("公開リポジトリとしての約束", () => {
      * 例外は1つだけ：設計リマインド（remindTasks）の一覧は、西村さん本人（Google の uid 固定）と
      * PCの専用アカウント（uid 固定）だけに許す。どちらもログイン必須で、鍵を知らない第三者は一覧を取れない。
      */
-    const ALLOWED_LIST = new Set(["isOwnerR() || isPcR()"]);
+    /*
+     * 外構工程カレンダー（gk*）の一覧は、会社の Google アカウント（ドメインと確認済みメールを検める）と
+     * PCの専用アカウントだけに許す。画面は予定・送る文を一覧で購読するので、一覧が要る。
+     * こちらはURLの鍵で守るページではなく、ログインで守るページ。
+     */
+    const ALLOWED_LIST = new Set(["isOwnerR() || isPcR()", "isStaffGk() || isPcGk()"]);
     for (const [, actions, condition] of allows) {
       if (/\blist\b/.test(actions)) {
         if (ALLOWED_LIST.has(condition.trim())) continue;
