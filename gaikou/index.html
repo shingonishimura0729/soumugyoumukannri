@@ -176,6 +176,9 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0;min-width:0;overflow-wrap:any
 .wdclr{border:1px solid var(--line);border-radius:8px;background:var(--surface);font-size:.75rem;padding:4px 8px;white-space:nowrap}
 .wno{font-size:.75rem;color:var(--muted);text-align:center}
 .wrow input{min-width:0}
+.sheet .fcard .wrow textarea.wta,.wrow textarea.wta{min-width:0;min-height:44px;resize:none;overflow:hidden;line-height:1.35;padding:10px 12px;overflow-wrap:anywhere;word-break:break-all;display:block}
+.dwt{display:flex;gap:0}
+.dwt>span:last-child{min-width:0;overflow-wrap:anywhere}
 .wdel{height:36px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--danger)}
 .wempty{margin:0;font-size:.8rem;color:var(--muted)}
 .sitebox{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:6px}
@@ -361,6 +364,13 @@ const KOUJI=[
  ['樹脂ﾃﾞｯｷ',[['樹ら楽',[]],['ﾘｳｯﾄﾞ',[]]]],
  ['付帯工事',[['ﾌﾞﾛｯｸ簡易ｺｱ',[]],['ﾌﾞﾛｯｸｺｱ抜き',[]],['擁壁ｺｱ抜き',[]],['ﾀｲﾙｺｱ抜き',[]],['独立基礎施工',[]]]]
 ];
+// 工事名の形（12-11本人決定）：ﾎﾟﾘｶｶｰﾎﾟｰﾄ1台用／折板ｶｰﾎﾟｰﾄ2台用／目隠しﾌｪﾝｽ（柱建て）／ﾆｺﾎﾞｰﾄﾞﾌｪﾝｽ（独立基礎）／樹ら楽ﾃﾞｯｷ／付帯工事は項目名のまま。ｶﾀｶﾅと数字は半角
+function koujiName(big,mid,sm){const n=x=>hanK(x);if(big==='ｶｰﾎﾟｰﾄ')return n((mid==='ｾｯﾊﾟﾝ'?'折板':mid)+'ｶｰﾎﾟｰﾄ'+(sm||''));if(big==='樹脂ﾃﾞｯｷ')return n(mid+'ﾃﾞｯｷ');if(big==='付帯工事')return n(mid);
+  if(big==='樹脂ﾌｪﾝｽ')return n(mid+'ﾌｪﾝｽ'+(sm?'（'+sm+'）':''));return n(mid+(sm?'（'+sm+'）':''))}
+const ZK='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォッャュョー',HK='ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝｧｨｩｪｫｯｬｭｮｰ';
+function hanK(t){let o='';for(const c of String(t||'')){const d=c.normalize('NFD');const i=ZK.indexOf(d[0]);if(i>=0&&d.length===1)o+=HK[i];else if(i>=0&&d[1]==='\u3099')o+=HK[i]+'ﾞ';else if(i>=0&&d[1]==='\u309a')o+=HK[i]+'ﾟ';else if(c==='ヴ')o+='ｳﾞ';else if(/[０-９Ａ-Ｚａ-ｚ]/.test(c))o+=String.fromCharCode(c.charCodeAt(0)-0xFEE0);else o+=c}return o}
+// 送る文の工事名：前の形（大 中 小を空白でつないだもの）は工事名に、それ以外もｶﾀｶﾅ・数字を半角に
+function kName(t){t=String(t||'').trim();for(const [big,mids] of KOUJI)for(const [mid,sms] of mids){const head=(big===mid||big==='付帯工事')?mid:big+' '+mid;if(t===head)return koujiName(big,mid,null);for(const sm of sms)if(t===head+' '+sm)return koujiName(big,mid,sm)}return hanK(t)}
 const HOLC={};function jpHol(y){if(HOLC[y])return HOLC[y];const m={};const pad=n=>String(n).padStart(2,'0');const K=(mo,d)=>y+'-'+pad(mo)+'-'+pad(d);const add=(mo,d,n)=>{m[K(mo,d)]=n};const nthMon=(mo,n)=>{const w=new Date(y,mo-1,1).getDay();return 1+((8-w)%7)+(n-1)*7};add(1,1,'元日');add(1,nthMon(1,2),'成人の日');add(2,11,'建国記念の日');add(2,23,'天皇誕生日');const b=Math.floor((y-1980)/4);add(3,Math.floor(20.8431+0.242194*(y-1980)-b),'春分の日');add(4,29,'昭和の日');add(5,3,'憲法記念日');add(5,4,'みどりの日');add(5,5,'こどもの日');add(7,nthMon(7,3),'海の日');add(8,11,'山の日');add(9,nthMon(9,3),'敬老の日');add(9,Math.floor(23.2488+0.242194*(y-1980)-b),'秋分の日');add(10,nthMon(10,2),'スポーツの日');add(11,3,'文化の日');add(11,23,'勤労感謝の日');const ks=Object.keys(m).sort();const nx=k=>{const d=new Date(k+'T00:00:00');d.setDate(d.getDate()+1);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};for(const k of ks){const a=nx(k),c=nx(a);if(!m[a]&&m[c]&&new Date(a+'T00:00:00').getDay()!==0)m[a]='国民の休日'}for(const k of Object.keys(m).sort()){if(new Date(k+'T00:00:00').getDay()===0){let d=nx(k);while(m[d])d=nx(d);if(d.slice(0,4)===String(y))m[d]='振替休日'}}return HOLC[y]=m}
 function holName(k){return jpHol(+k.slice(0,4))[k]||''}
 const PALETTE=['#2f9e5b','#b8860b','#9a6b3f','#2c3e8f','#d0506a','#3a3a3a','#2f6f9f','#6b4f2a','#e06c9f','#9b7fd1','#8e44ad','#c0392b','#6b7280','#556529','#0f766e','#c0681a'];
@@ -454,19 +464,21 @@ async function connect(){
 /* ===== 送る文 ===== */
 function siteOf(ev){return ev.site||'（物件未設定）'}
 function head1(tag,ev){return '【'+tag+'】\n'+siteOf(ev)}
-function wl(ev){const ws=(ev.works&&ev.works.length)?ev.works.map(w=>w.t):(ev.label==='yobi'?[]:String(ev.title||'').split('、').map(x=>x.trim()).filter(Boolean));return ws.map(x=>'・'+x).join('\n')}
-function tl(ev){return ev.time?'\n時間：'+ev.time:''}
+function wl(ev){const ws=(ev.works&&ev.works.length)?ev.works.map(w=>w.t):(ev.label==='yobi'?[]:String(ev.title||'').split('、').map(x=>x.trim()).filter(Boolean));return ws.map(x=>'・'+kName(x)).join('\n')}
+function spanL(lb,ev){return lb+span(ev)}
+function tl(ev){return ev.time?'\n時間 : '+ev.time:''}
 function hito(ev){return ev.title&&!['×他物件','他物件施工分','入れない日','自社施工分'].includes(ev.title)?ev.title:''}
 // 送る文の共通の形：【種類】／〇〇様邸／日にち／時間／・工事内容
+// 定型の行は LINE WORKS の枠（全角13字ほど）で折れないように、見出しは「日付 : 」の形（半角）・期間も1行・変更前は「変更前 : 」（12-11本人決定。実機で12/28(月)〜12/31(木)が1行に入るのを確認）
 function quiet(ev){return isFuka(ev.label)||ev.label==='yobi'}
-function whoIn(){return me()?'\n入れた人：'+byLabel(me()):''}
-function blk(tag,ev){if(isFuka(ev.label))return '【'+tag+'】\n日にち：'+span(ev)+tl(ev)+(hito(ev)?'\nひとこと：'+hito(ev):'');return head1(tag,ev)+'\n'+(isN(ev.label)?'納品日：'+F(ev.s):'日にち：'+span(ev))+tl(ev)+wlx(ev)}
-function cancelText(ev){return (isFuka(ev.label)?blk('×他物件の取り消し',ev):blk('予定の取りやめ',ev))+(ev.works||[]).filter(w=>w.d).map(w=>'\n納品日：'+F(w.d)+' も取りやめ\n・'+w.t).join('')+(me()?'\n変えた人：'+byLabel(me()):'')}
-function wlx(ev){const s=wl(ev);return s?'\n'+s:''}
-function createText(ev){const L=lab(ev.label);if(isFuka(ev.label))return blk('×他物件',ev);if(isN(ev.label))return blk(L.name,ev)+(ev.inst?'\n納品指示日：'+F(ev.inst):'')+(ev.place?'\n置き場所：'+ev.place:'');return blk(L.name,ev)}
+function whoIn(){return me()?'\n入れた人 : '+byLabel(me()):''}
+function blk(tag,ev){if(isFuka(ev.label))return '【'+tag+'】\n'+spanL('日付 : ',ev)+tl(ev)+(hito(ev)?'\nひとこと : '+hito(ev):'');return head1(tag,ev)+'\n'+(isN(ev.label)?'納品日 : '+F(ev.s):spanL('日付 : ',ev))+tl(ev)+wlx(ev)}
+function cancelText(ev){return (isFuka(ev.label)?blk('×他物件の取り消し',ev):blk('予定の取りやめ',ev))+(ev.works||[]).filter(w=>w.d).map(w=>'\n納品も取りやめ\n納品日 : '+F(w.d)+'\n・'+kName(w.t)).join('')+(me()?'\n変えた人 : '+byLabel(me()):'')}
+function wlx(ev){const s=wl(ev);return s?'\n■施工内容\n'+s:''}
+function createText(ev){const L=lab(ev.label);if(isFuka(ev.label))return blk('×他物件',ev);if(isN(ev.label))return blk(L.name,ev)+(ev.inst?'\n納品指示日 : '+F(ev.inst):'')+(ev.place?'\n置き場所 : '+ev.place:'');return blk(L.name,ev)}
 function diffLines(a,b){
   const out=[];const fa=isFuka(a.label),fb=isFuka(b.label);const dl=x=>isN(x.label)?F(x.s):span(x);
-  if(a.s!==b.s||(a.e||a.s)!==(b.e||b.s))out.push((isN(b.label)?'納品日：':'日にち：')+dl(a)+' → '+dl(b));
+  if(a.s!==b.s||(a.e||a.s)!==(b.e||b.s))out.push((isN(b.label)?'納品日：':'日付：')+dl(a)+' → '+dl(b));
   if((a.inst||'')!==(b.inst||''))out.push('納品指示日：'+(F(a.inst)||'なし')+' → '+(F(b.inst)||'なし'));
   if(lab(a.label).k!==lab(b.label).k)out.push('種類：'+lab(a.label).name+' → '+lab(b.label).name);
   if(fa||fb){if(fa&&fb&&hito(a)!==hito(b))out.push('ひとこと：'+(hito(a)||'なし')+' → '+(hito(b)||'なし'))}else if(wl(a)!==wl(b))out.push('工事内容を変更');
@@ -480,37 +492,37 @@ function changeText(a,b){
   const kind=lab(a.label).k!==lab(b.label).k,date=a.s!==b.s||(a.e||a.s)!==(b.e||b.s);
   const tag=kind?'予定の変更':fb?'×他物件の変更':date?'日程変更':'予定の変更';
   L.push('【'+tag+'】');if(!fb)L.push(siteOf(b));
-  if(!fa&&!fb&&(a.site||'')!==(b.site||''))L.push('変更前の物件：'+siteOf(a));
-  if(kind){L.push('種類：'+lab(b.label).name);L.push('変更前の種類：'+lab(a.label).name)}
-  L.push(nd?'納品日：'+F(b.s):'日にち：'+span(b));if(date)L.push('変更前の'+(nd?'納品日':'日にち')+'：'+(isN(a.label)?F(a.s):span(a)));
-  {const tc=(a.time||'')!==(b.time||'');if(b.time||tc)L.push('時間：'+(b.time||'なし'));if(tc)L.push('変更前の時間：'+(a.time||'なし'))}
-  if(fb){if(hito(b))L.push('ひとこと：'+hito(b));if(fa&&hito(a)!==hito(b))L.push('変更前のひとこと：'+(hito(a)||'なし'))}
-  else{const w=wl(b);if(w)L.push(w);if(!fa&&wl(a)!==wl(b))L.push('工事内容を変更しました')}
+  if(!fa&&!fb&&(a.site||'')!==(b.site||''))L.push('変更前 : '+siteOf(a));
+  if(kind){L.push('種類 : '+lab(b.label).name);L.push('変更前 : '+lab(a.label).name)}
+  L.push(nd?'納品日 : '+F(b.s):spanL('日付 : ',b));if(date)L.push(isN(a.label)?'変更前 : '+F(a.s):spanL('変更前 : ',a));
+  {const tc=(a.time||'')!==(b.time||'');if(b.time||tc)L.push('時間 : '+(b.time||'なし'));if(tc)L.push('変更前 : '+(a.time||'なし'))}
+  if(fb){if(hito(b))L.push('ひとこと : '+hito(b));if(fa&&hito(a)!==hito(b))L.push('変更前 : '+(hito(a)||'なし'))}
+  else{const w=wl(b);if(w)L.push('■施工内容',w);if(!fa&&wl(a)!==wl(b))L.push('工事内容を変更しました')}
   if(isN(b.label)){const ic=(a.inst||'')!==(b.inst||''),pc=(a.place||'')!==(b.place||'');
-    if(b.inst||ic)L.push('納品指示日：'+(F(b.inst)||'なし'));if(ic)L.push('変更前の納品指示日：'+(F(a.inst)||'なし'));
-    if(b.place||pc)L.push('置き場所：'+(b.place||'なし'));if(pc)L.push('変更前の置き場所：'+(a.place||'なし'))}
-  if(me())L.push('変えた人：'+byLabel(me()));
+    if(b.inst||ic)L.push('納品指示日 : '+(F(b.inst)||'なし'));if(ic)L.push('変更前 : '+(F(a.inst)||'なし'));
+    if(b.place||pc)L.push('置き場所 : '+(b.place||'なし'));if(pc)L.push('変更前 : '+(a.place||'なし'))}
+  if(me())L.push('変えた人 : '+byLabel(me()));
   return L.join('\n');
 }
 function delivDiff(a,b){
   const B=Object.assign({},b,{site:b.site||(a&&a.site)||''});
-  const aw=((a&&a.works)||[]).map(w=>({t:w.t,d:w.d||'',id:w.id||'',used:false}));const out=[];const who=me()?'\n入れた人：'+byLabel(me()):'',whoCh=me()?'\n変えた人：'+byLabel(me()):'';
-  const cancel=(tt,old)=>({line:'納品日（'+tt+'）：'+F(old)+' → なし',text:head1('納品日の取り消し',B)+'\n納品日：'+F(old)+'\n・'+tt+'\nこの納品は取り消しです'+whoCh});
+  const aw=((a&&a.works)||[]).map(w=>({t:w.t,d:w.d||'',id:w.id||'',used:false}));const out=[];const who=me()?'\n入れた人 : '+byLabel(me()):'',whoCh=me()?'\n変えた人 : '+byLabel(me()):'';
+  const cancel=(tt,old)=>({line:'納品日（'+tt+'）：'+F(old)+' → なし',text:head1('納品日の取り消し',B)+'\n納品日 : '+F(old)+'\n・'+kName(tt)+'\nこの納品は取り消しです'+whoCh});
   const bw=(b.works||[]).map(w=>({w,o:null}));
   for(const p of bw){if(!p.w.id)continue;const o=aw.find(x=>!x.used&&x.id&&x.id===p.w.id);if(o){o.used=true;p.o=o}}
   for(const p of bw){if(p.o)continue;const o=aw.find(x=>!x.used&&x.t===p.w.t);if(o){o.used=true;p.o=o}}
   for(const {w,o} of bw){
     const old=o?o.d:'',d=w.d||'';if(d===old)continue;
-    if(d)out.push({line:'納品日（'+w.t+'）：'+(old?F(old):'なし')+' → '+F(d),text:head1(old?'納品日の変更':'納品日',B)+'\n納品日：'+F(d)+(old?'\n変更前の納品日：'+F(old):'')+'\n・'+w.t+(old?whoCh:who)});
+    if(d)out.push({line:'納品日（'+w.t+'）：'+(old?F(old):'なし')+' → '+F(d),text:head1(old?'納品日の変更':'納品日',B)+'\n納品日 : '+F(d)+(old?'\n変更前 : '+F(old):'')+'\n・'+kName(w.t)+(old?whoCh:who)});
     else out.push(cancel(w.t,old))}
   for(const o of aw)if(!o.used&&o.d)out.push(cancel(o.t,o.d));
   return out}
 function dateChanged(a,b){return a.s!==b.s||(a.e||a.s)!==(b.e||b.s)||(a.inst||'')!==(b.inst||'')}
 function plannedNotices(ev){
   const L=[];if(isFuka(ev.label)||ev.label==='jisha'||ev.label==='yobi'||ev.notify===false||ev.sample)return L;
-  if(isN(ev.label)){L.push([F(addD(ev.s,-3))+'の朝',blk('3日後の納品',ev)+(ev.place?'\n置き場所：'+ev.place:''),addD(ev.s,-3)]);L.push([F(addD(ev.s,-1))+'の朝',blk('明日納品',ev)+(ev.place?'\n置き場所：'+ev.place:''),addD(ev.s,-1)])}
+  if(isN(ev.label)){L.push([F(addD(ev.s,-3))+'の朝',blk('3日後の納品',ev)+(ev.place?'\n置き場所 : '+ev.place:''),addD(ev.s,-3)]);L.push([F(addD(ev.s,-1))+'の朝',blk('明日納品',ev)+(ev.place?'\n置き場所 : '+ev.place:''),addD(ev.s,-1)])}
   else if(ev.label!=='yobi'){L.push([F(addD(ev.s,-3))+'の朝',blk('3日後の工事',ev),addD(ev.s,-3)]);L.push([F(addD(ev.s,-1))+'の朝',blk('明日の工事',ev),addD(ev.s,-1)])}
-  for(const w of (ev.works||[]))if(w.d){L.push([F(addD(w.d,-3))+'の朝',head1('3日後の納品',ev)+'\n納品日：'+F(w.d)+'\n・'+w.t,addD(w.d,-3)]);L.push([F(addD(w.d,-1))+'の朝',head1('明日納品',ev)+'\n納品日：'+F(w.d)+'\n・'+w.t,addD(w.d,-1)])}
+  for(const w of (ev.works||[]))if(w.d){L.push([F(addD(w.d,-3))+'の朝',head1('3日後の納品',ev)+'\n納品日 : '+F(w.d)+'\n・'+kName(w.t),addD(w.d,-3)]);L.push([F(addD(w.d,-1))+'の朝',head1('明日納品',ev)+'\n納品日 : '+F(w.d)+'\n・'+kName(w.t),addD(w.d,-1)])}
   return L.filter(x=>x[2]>=TODAY).sort((x,y)=>x[2]<y[2]?-1:x[2]>y[2]?1:0);
 }
 
@@ -604,7 +616,7 @@ function monthView(){
   if(S.loaded&&!S.events.size)wrap.append(h('div',{class:'pane'},emptyBox()));
   return wrap;
 }
-function fitBars(){document.querySelectorAll('.bar[data-short]').forEach(b=>{if(b.scrollWidth<=b.clientWidth+1)return;b.textContent=b.dataset.short;if(b.scrollWidth<=b.clientWidth+1)return;const sp=document.createElement('span');sp.textContent=b.dataset.short;sp.style.display='inline-block';sp.style.transformOrigin='left center';b.textContent='';b.append(sp);b.style.textOverflow='clip';const k=(b.clientWidth-2)/(sp.offsetWidth||1);if(k<1)sp.style.transform='scaleX('+Math.max(.5,k).toFixed(3)+')'})}
+function fitBars(){document.querySelectorAll('.bar[data-short]').forEach(b=>{if(b.scrollWidth<=b.clientWidth+1)return;b.textContent=b.dataset.short;if(b.scrollWidth<=b.clientWidth+1)return;const sp=document.createElement('span');sp.textContent=b.dataset.short;sp.style.display='inline-block';sp.style.transformOrigin='left center';b.textContent='';b.append(sp);b.style.textOverflow='clip';let k=(b.clientWidth-2)/(sp.offsetWidth||1);/* 0.5倍でも入らないときは名前の途中を…にして「様邸」を必ず残す（12-11 UI確認の差し戻し） */const m=String(b.dataset.short).match(/^(.*?)(.)(様邸.*)$/);if(k<.5&&m){let nm=m[1]+m[2];while(k<.5&&nm.length>1){nm=nm.slice(0,-1);sp.textContent=nm+'…'+m[3];k=(b.clientWidth-2)/(sp.offsetWidth||1)}}if(k<1)sp.style.transform='scaleX('+Math.max(.5,k).toFixed(3)+')'})}
 function shortSite(s){return String(s||'').replace(/様邸$|様$/,'')}
 function emptyBox(){return h('div',{class:'empty'},h('span',null,'まだ予定がありません。右下の「＋」から、物件・工事内容・日にちを入れると、ここに帯で並びます。'),h('button',{type:'button',class:'btn',onclick:addSamples},'見本の予定を入れて試す（設定からまとめて消せます）'))}
 
@@ -719,7 +731,7 @@ function openDetail(id){
   const ev=S.events.get(id);if(!ev){closeSheet();return}
   const L=lab(ev.label);const nd=isN(ev.label);const fk=isFuka(ev.label);
   const info=h('dl',{class:'info'},
-        fk?null:h('dt',null,'物件'),fk?null:h('dd',null,(ev.kari?'(仮) ':'')+siteOf(ev)),(fk||(ev.label==='yobi'&&!(ev.works&&ev.works.length)))?null:h('dt',null,nd?'品物':'工事内容'),(fk||(ev.label==='yobi'&&!(ev.works&&ev.works.length)))?null:h('dd',null,(ev.works&&ev.works.length?ev.works:String(ev.title||'').split('、').filter(Boolean).map(x=>({t:x}))).map(w=>h('div',{class:'dwork'},h('div',null,'・'+w.t),w.d?h('span',{class:'dnou'},'納品 '+F(w.d)):null))),
+        fk?null:h('dt',null,'物件'),fk?null:h('dd',null,(ev.kari?'(仮) ':'')+siteOf(ev)),(fk||(ev.label==='yobi'&&!(ev.works&&ev.works.length)))?null:h('dt',null,nd?'品物':'工事内容'),(fk||(ev.label==='yobi'&&!(ev.works&&ev.works.length)))?null:h('dd',null,(ev.works&&ev.works.length?ev.works:String(ev.title||'').split('、').filter(Boolean).map(x=>({t:x}))).map(w=>h('div',{class:'dwork'},h('div',{class:'dwt'},h('span',null,'・'),h('span',null,w.t)),w.d?h('span',{class:'dnou'},'納品 '+F(w.d)):null))),
     h('dt',null,nd?L.name:'日にち'),h('dd',null,h('div',null,span(ev)),ev.time?h('div',{class:'dsub'},ev.time):null),
     nd?h('dt',null,'納品指示日'):null,nd?h('dd',null,ev.inst?F(ev.inst):'未設定'):null,
     ev.vendor&&!fk?h('dt',null,nd?'納品元':'業者'):null,ev.vendor&&!fk?h('dd',null,ev.vendor):null,ev.time&&nd?null:null,
@@ -787,17 +799,18 @@ function openForm(orig,dayKey,presetLabel){
   const quick=h('div',{class:'kbox'});
   // 工事内容は1行に1つ。行ごとに直す・消すができる
   const works=(isFuka(ev.label)||(ev.label==='yobi'&&!(ev.works&&ev.works.length)&&(ev.title||'')==='予備日'))?[]:(ev.works&&ev.works.length?ev.works.map(w=>({t:w.t,d:w.d||'',id:w.id||newId('w')})):String(ev.title||'').split('、').map(x=>x.trim()).filter(Boolean).map(x=>({t:x,d:'',id:newId('w')})));
-  const listBox=h('div',{class:'wlist'});
+  const listBox=h('div',{class:'wlist'});new MutationObserver(()=>listBox.querySelectorAll('textarea.wta').forEach(t=>{if(!t.dataset.fit){t.dataset.fit='1';requestAnimationFrame(()=>fitTa(t))}})).observe(listBox,{childList:true});
   const syncT=()=>{if(isFuka(label))return;title.value=works.map(w=>w.t.trim()).filter(Boolean).join('、')};
-  const drawW=()=>{listBox.replaceChildren(...works.map((w,i)=>h('div',{class:'wrow'},h('span',{class:'wno'},String(i+1)),h('input',{value:w.t,'aria-label':'工事内容 '+(i+1),oninput:e=>{works[i].t=e.target.value;syncT()}}),h('button',{type:'button',class:'wdel','aria-label':(i+1)+'行目を消す',onclick:()=>{works.splice(i,1);drawW()}},'✕'),isN(label)?null:(w.d||w.open)?(()=>{const clr=h('button',{type:'button',class:'wdclr','aria-label':(i+1)+'行目の納品日を'+(w.d?'なしにする':'閉じる'),onclick:()=>{works[i].d='';works[i].open=false;drawW()}},w.d?'なしにする':'閉じる');return h('label',{class:'wdate'},h('span',null,'納品日'),h('input',{type:'date',value:w.d||'','aria-label':(i+1)+'行目の納品日',onchange:e=>{works[i].d=e.target.value;clr.textContent=works[i].d?'なしにする':'閉じる';clr.setAttribute('aria-label',(i+1)+'行目の納品日を'+clr.textContent)}}),clr)})():h('div',{class:'wdate'},h('button',{type:'button',class:'wdadd','aria-label':(i+1)+'行目に納品日を入れる',onclick:()=>{works[i].open=true;drawW()}},'＋ 納品日を入れる')))));if(!works.length)listBox.append(h('p',{class:'wempty'},'まだありません。下で選ぶか、自由に入力して「追加」を押してください。'));syncT()};
-  const pushW=txt=>{txt=String(txt||'').trim();if(!txt)return;if(!works.some(w=>w.t===txt))works.push({t:txt,d:'',id:newId('w')});drawW()};
+  const fitTa=t=>{t.style.height='auto';t.style.height=Math.max(44,t.scrollHeight+2)+'px'};
+  const drawW=()=>{listBox.replaceChildren(...works.map((w,i)=>h('div',{class:'wrow'},h('span',{class:'wno'},String(i+1)),h('textarea',{class:'wta',rows:1,'aria-label':'工事内容 '+(i+1),oninput:e=>{const v=e.target.value.replace(/\n/g,'');if(v!==e.target.value)e.target.value=v;works[i].t=v;fitTa(e.target);syncT()},onkeydown:e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();e.target.blur()}}},w.t),h('button',{type:'button',class:'wdel','aria-label':(i+1)+'行目を消す',onclick:()=>{works.splice(i,1);drawW()}},'✕'),isN(label)?null:(w.d||w.open)?(()=>{const clr=h('button',{type:'button',class:'wdclr','aria-label':(i+1)+'行目の納品日を'+(w.d?'なしにする':'閉じる'),onclick:()=>{works[i].d='';works[i].open=false;drawW()}},w.d?'なしにする':'閉じる');return h('label',{class:'wdate'},h('span',null,'納品日'),h('input',{type:'date',value:w.d||'','aria-label':(i+1)+'行目の納品日',onchange:e=>{works[i].d=e.target.value;clr.textContent=works[i].d?'なしにする':'閉じる';clr.setAttribute('aria-label',(i+1)+'行目の納品日を'+clr.textContent)}}),clr)})():h('div',{class:'wdate'},h('button',{type:'button',class:'wdadd','aria-label':(i+1)+'行目に納品日を入れる',onclick:()=>{works[i].open=true;drawW()}},'＋ 納品日を入れる')))));if(!works.length)listBox.append(h('p',{class:'wempty'},'まだありません。下で選ぶか、自由に入力して「追加」を押してください。'));syncT()};
+  const pushW=txt=>{txt=String(txt||'').trim();if(!txt)return;if(!works.some(w=>kName(w.t)===kName(txt)))works.push({t:txt,d:'',id:newId('w')});drawW()};
   const freeIn=h('input',{id:'fFree',placeholder:'自由に入力',autocomplete:'off',onkeydown:e=>{if(e.key==='Enter'&&!e.isComposing&&e.keyCode!==229){e.preventDefault();pushW(freeIn.value);freeIn.value='';freeIn.blur()}}});
   const freeRow=h('div',{class:'wfree'},freeIn,h('button',{type:'button',class:'btn',onclick:()=>{pushW(freeIn.value);freeIn.value='';freeIn.blur()}},'追加'));
   const k1=h('select',{id:'fK1','aria-label':'大項目'}),k2=h('select',{id:'fK2','aria-label':'中項目',disabled:true}),k3=h('select',{id:'fK3','aria-label':'小項目',disabled:true});
   const fillSel=(sel,ph,list)=>{sel.replaceChildren(h('option',{value:''},ph),...list.map((n,i)=>h('option',{value:String(i)},n)));sel.disabled=!list.length};
   const resetK=()=>{fillSel(k1,'大項目',KOUJI.map(x=>x[0]));fillSel(k2,'中項目',[]);fillSel(k3,'小項目',[])};
-  const addK=(a,b,c)=>{const big=KOUJI[a][0],mid=KOUJI[a][1][b][0];const parts=(big===mid||big==='付帯工事')?[mid]:[big,mid];if(c!=null)parts.push(KOUJI[a][1][b][1][c]);
-    pushW(parts.join(' '));resetK()};
+  const addK=(a,b,c)=>{const big=KOUJI[a][0],mid=KOUJI[a][1][b][0];
+    pushW(koujiName(big,mid,c!=null?KOUJI[a][1][b][1][c]:null));resetK()};
   k1.onchange=()=>{const a=k1.value;fillSel(k2,'中項目',a===''?[]:KOUJI[+a][1].map(x=>x[0]));fillSel(k3,'小項目',[])};
   k2.onchange=()=>{const a=+k1.value,b=k2.value;if(b==='')return fillSel(k3,'小項目',[]);const sm=KOUJI[a][1][+b][1];if(!sm.length)addK(a,+b,null);else fillSel(k3,'小項目',sm)};
   k3.onchange=()=>{if(k3.value!=='')addK(+k1.value,+k2.value,+k3.value)};
