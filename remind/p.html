@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="apple-mobile-web-app-title" content="設計リマインド">
 <meta name="theme-color" content="#556529">
-<link rel="stylesheet" href="remind.css?v=8">
+<link rel="stylesheet" href="remind.css?v=9">
 </head>
 <body>
 <header>
@@ -27,7 +27,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
 import { getFirestore, doc, onSnapshot } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
-import { esc, dueLabel, isOverdue, todayStr, taskUrl, itemHtml } from "./remind.js?v=4";
+import { esc, dueLabel, isOverdue, todayStr, taskUrl, itemHtml, errText } from "./remind.js?v=5";
 
 /*
  * 人ごとの未済一覧。毎朝のまとめのボタンから開く（?r=鍵）。
@@ -41,7 +41,7 @@ if (!key) { $("label").textContent = ""; $("msg").innerHTML = '<p class="err">�
 else onSnapshot(doc(db, "remindPeople", key), (snap) => {
   if (!snap.exists()) { $("label").textContent = ""; $("msg").innerHTML = '<p class="err">見つかりません。</p>'; return; }
   const p = snap.data(), rows = p.rows || [], today = todayStr();
-  $("label").textContent = `${p.name}さん　未済 ${rows.length}件`;
+  $("label").textContent = `${p.name}さん　物件 ${rows.length}件`;
   $("list").innerHTML = rows.length ? rows.map((r) => {
     const od = false, td = false;   // 締め日は使わない
     return `<div class="card ${od ? "over" : ""}">
@@ -53,7 +53,7 @@ else onSnapshot(doc(db, "remindPeople", key), (snap) => {
       <div class="row"><a class="btnlike" href="${esc(taskUrl(r.k))}">開く（日付・ひとこと・済）</a></div>
     </div>`;
   }).join("") : "<p>未済のリマインドはありません。</p>";
-}, (e) => { $("msg").innerHTML = `<p class="err">読み込めませんでした（${esc(e.code)}）</p>`; });
+}, (e) => { $("msg").innerHTML = `<p class="err">読み込めませんでした（${esc(errText(e))}）</p>`; });
 </script>
 </body>
 </html>

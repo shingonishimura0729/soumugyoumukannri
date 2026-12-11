@@ -44,7 +44,9 @@ export const dateLabel = (d) => (d ? dueLabel(d) : "");
 export function itemHtml(it) {
   const mark = it.done ? "■" : "□";
   const extra = [dateLabel(it.date) || (it.tbd ? "未定" : ""), it.note].filter(Boolean).map(esc).join("　");
-  return `<div class="it ${it.done ? "ok" : ""}"><span class="mk">${mark}</span><span class="q">${esc(it.q)}</span>${extra ? `<span class="ans">${extra}</span>` : ""}</div>`;
+  // 写真があれば📷（PCが作る人ごとの一覧は枚数、カードは番号の並び・12-11）
+  const n = Array.isArray(it.imgs) ? it.imgs.length : Number(it.imgs) || 0;
+  return `<div class="it ${it.done ? "ok" : ""}"><span class="mk">${mark}</span><span class="q">${esc(it.q)}${n ? ` <span class="sub">📷${n}</span>` : ""}</span>${extra ? `<span class="ans">${extra}</span>` : ""}</div>`;
 }
 
 /** 項目の新しい形 */
@@ -60,6 +62,8 @@ export function allDone(t) {
  * 写真1枚＝ remindTasks/{鍵}/images/{写真の番号} の1件（{data: "data:image/jpeg;base64,…", atISO}）。
  * 項目には写真の番号だけを imgs: [...] で持つ。番号は推測できない乱数（get だけ許す・list は許さない）。 */
 export const IMG_MAX_PER_ITEM = 10;
+/** 写真の番号の形（newImgId が作るのは 0-9a-z の28字）。形の違うものは読みに行かない */
+export const IMG_ID_RE = /^[0-9a-z]{16,40}$/;
 const IMG_MAX_CHARS = 700000;   // 1件の上限（1MiB）に余裕を持たせる
 
 export function newImgId() {
@@ -98,4 +102,15 @@ export function showImage(src) {
   o.querySelector("img").src = src;
   o.addEventListener("click", () => o.remove());
   document.body.appendChild(o);
+}
+
+/** 失敗したときの理由を日本語で（画面に英語の記号を出さない・12-11） */
+export function errText(e) {
+  const c = (e && e.code) || "";
+  if (c === "permission-denied") return "この操作はできない設定になっています";
+  if (c === "unavailable" || c === "deadline-exceeded" || !navigator.onLine) return "電波が弱いか、つながっていません";
+  if (c === "not-found") return "見つかりません";
+  if (c === "resource-exhausted") return "写真などが大きすぎます";
+  if (e && e.message && !c && /[ぁ-んァ-ン一-龥]/.test(e.message)) return e.message;   // 自分で作った日本語の理由
+  return "原因が分かりません";
 }

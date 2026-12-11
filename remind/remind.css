@@ -42,7 +42,7 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .donebar { background: #eef7ee; color: #2e6b2e; border-radius: 10px; padding: 10px 14px; font-weight: 700; }
 .it { display: grid; grid-template-columns: 1.4em auto 1fr; gap: 0 8px; padding: 4px 0; border-bottom: 1px dotted #e3e5dc; font-size: 15px; }
 .it:last-child { border-bottom: 0; }
-.it .mk { color: var(--green); font-weight: 700; }
+.it .mk { color: var(--green); font-weight: 700; align-self: start; }
 .it .ans { color: #333; text-align: right; }
 .it.ok { color: #999; }
 .it.ok .ans { color: #999; }
@@ -55,7 +55,7 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .chk .body { flex: 1; }
 .ansrow { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
 .ansrow input[type=text] { flex: 1; min-width: 140px; }
-.it button.tog { all: unset; cursor: pointer; color: var(--green); font-weight: 700; }
+.it button.tog { all: unset; align-self: start; cursor: pointer; color: var(--green); font-weight: 700; }
 .addnote { background: #fff8e5; border: 1px solid #e8d48a; border-radius: 10px; padding: 8px 12px; font-size: 14px; margin-top: 6px; }
 /* 12-01 携帯で1画面に多く出す（高さを詰める）。入力欄の文字は16px未満にすると iPhone が拡大するので16pxのまま */
 @media (max-width: 480px) {
@@ -88,6 +88,8 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .chk1 { padding: 6px 8px; margin-bottom: 6px; }
 .chk1 .l1 { display: flex; align-items: center; gap: 5px; }
 .chk1 .l1 input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; }
+/* 12-11 □の押せる範囲を44px角ほどに広げる（見た目の□は22pxのまま） */
+.chk1 .cbhit { flex: none; display: flex; align-items: center; justify-content: center; width: 44px; height: 44px; margin: -8px -8px -8px -10px; cursor: pointer; }
 .chk1 .q { flex: 1; min-width: 0; font-weight: 700; font-size: 14px; line-height: 1.3; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; word-break: break-all; cursor: pointer; }
 /* 札：実線の枠＋小さな絵（日付＝カレンダー・ひとこと＝吹き出し）。未入力は薄い灰、入力済みは日付＝緑・ひとこと＝黄 */
 .chk1 .chip { position: relative; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
@@ -96,7 +98,7 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .chk1 .chip .cl { display: inline-flex; white-space: nowrap; align-items: center; gap: 2px; font-size: 10px; color: #8a8f7d; }
 .chk1 .chip .cl::before { content: ""; width: 11px; height: 11px; background: currentColor;
   -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
-.chk1 .dt { width: 66px; --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
+.chk1 .dt { width: 80px; padding: 0 3px; font-feature-settings: "palt"; --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Crect x='3' y='5' width='18' height='16' rx='2'/%3E%3Cpath d='M3 10h18M8 3v4M16 3v4'/%3E%3C/svg%3E"); }
 .chk1 .nt { width: 62px; --ic: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H10l-5 4v-4H4z'/%3E%3C/svg%3E"); }
 .chk1 .chip .cv { font-size: 13px; white-space: nowrap; color: #5a5f4f; }
 .chk1 .dt.set { border-color: #9fae78; background: #eef2e2; }
@@ -117,7 +119,7 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .chk1 .er .lb { flex: none; width: 4.2em; font-size: 12px; color: var(--sub); }
 .chk1 .er input[type=date] { flex: 1; min-width: 0; padding: 6px 6px; border-radius: 8px; border: 1px solid #c9cfba; }
 .chk1 .er input[type=text] { flex: 1; min-width: 0; padding: 6px 9px; border-radius: 8px; border: 1px solid #c9cfba; }
-.chk1 .er button { flex: none; padding: 6px 10px; font-size: 13px; border-radius: 8px; }
+.chk1 .er button { flex: none; min-height: 40px; padding: 6px 10px; font-size: 13px; border-radius: 8px; }
 .chk1 .er .tbd { border-color: #9fb3c8; color: #2f4a63; }
 .chk1 .er .tbd.on { background: #2f4a63; border-color: #2f4a63; color: #fff; }
 .chk1 .er .clr { border-color: #ccc; color: #777; }

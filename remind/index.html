@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="apple-mobile-web-app-title" content="設計リマインド">
 <meta name="theme-color" content="#556529">
-<link rel="stylesheet" href="remind.css?v=8">
+<link rel="stylesheet" href="remind.css?v=9">
 <style>
 .qrow { border: 1px solid #ddd; border-radius: 10px; padding: 8px; margin: 8px 0; background: #fafaf7; }
 .qrow input.qn { width: 100%; box-sizing: border-box; font-size: 17px; }
@@ -90,11 +90,11 @@
     <section id="paneList">
       <div class="card quick">
         <div class="ttl" id="qTitle">作成</div>
-        <input id="qProp" style="width:100%;margin:6px 0" maxlength="100" placeholder="物件名（今の物件を選ぶと、そのカードを直せます）" autocomplete="off" list="qPropList">
+        <input id="qProp" style="width:100%;margin:6px 0" maxlength="100" placeholder="物件名（今の物件を選ぶと直せます）" autocomplete="off" list="qPropList">
         <datalist id="qPropList"></datalist>
         <div class="note" id="qNote"></div>
         <div id="qRows"></div>
-        <div class="row"><button type="button" id="qAddRow">＋ 行を追加</button></div>
+        <div class="row"><button type="button" id="qAddRow">＋ 項目を追加</button></div>
         <div class="tplbar" id="qTpl"></div>
         <div id="tplEdit" hidden></div>
         <div class="row"><button id="qSend" class="primary">作成</button><button type="button" id="qClear">クリア</button></div>
@@ -125,7 +125,7 @@ import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebas
 import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
 import { getFirestore, doc, getDoc, setDoc, updateDoc, deleteDoc, collection, onSnapshot } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
-import { esc, newKey, todayStr, dueLabel, isOverdue, taskUrl, TEMPLATE_CHECKS, itemHtml, newItem, allDone, compressImage, newImgId, showImage, IMG_MAX_PER_ITEM } from "./remind.js?v=4";
+import { esc, newKey, todayStr, dueLabel, isOverdue, taskUrl, TEMPLATE_CHECKS, itemHtml, newItem, allDone, compressImage, newImgId, showImage, IMG_MAX_PER_ITEM, errText } from "./remind.js?v=5";
 
 /*
  * 西村さん専用：リマインドを作って送る／一覧で未済と答えを見る。
@@ -160,7 +160,9 @@ function setPerson(id) {
 }
 $("people").addEventListener("click", (e) => {
   const b = e.target.closest("button[data-person]");
-  if (b) setPerson(b.dataset.person);
+  if (!b || b.dataset.person === person) return;
+  if (qDirty() && !confirm("作成欄の入力が消えます（まだ保存していません）。人を切り替えてよろしいですか？")) return;
+  setPerson(b.dataset.person);
 });
 
 /* ---------- 入力 ---------- */
@@ -263,17 +265,19 @@ $("send").addEventListener("click", async () => {
     say(await submitTask(r, $("property").value.trim(), lines("checks"), lines("todos"), $("due").value));
     resetForm();
   } catch (e) {
-    say(`送れませんでした（${e.code || e.message}）`, true);
+    say(`送れませんでした（${errText(e)}）`, true);
   } finally { $("send").disabled = false; }
 });
 
-/* ---------- 一覧の上の作成欄：物件名 ＋「タスク名・実行日・チェック」の行（追加・削除できる） ----------
+/* ---------- 一覧の上の作成欄：物件名 ＋「項目・実行日・チェック」の行（追加・削除できる） ----------
  * 今ある物件名を選ぶと、そのカードの行を読み込んで直せる（行を消す・日付を変える・チェック）。
  * 行は checks に入れる（実行日＝date、チェック＝done）。足した行があるときだけ部屋へ知らせる（resend）。 */
 let qCard = null;   // 読み込んでいるカード（無ければ新しく作る）
+let qNewId = null;  // 新しいカードの鍵。作成が途中で失敗しても、もう一度押したとき同じ鍵を使う（先に書いた写真を見失わない・12-11）
 function qRowHtml(it = {}, i = "") {
-  return `<div class="qrow" data-i="${i}">
-    <input class="qn" maxlength="200" placeholder="タスク名" value="${esc(it.q || "")}">
+  // data-od / data-odone＝読み込んだときの日付と済。保存のとき、西村さんが変えていなければ受け手の最新の値を残す（12-11）
+  return `<div class="qrow" data-i="${i}" data-od="${esc(it.date || "")}" data-odone="${it.done ? 1 : 0}">
+    <input class="qn" maxlength="200" placeholder="項目" value="${esc(it.q || "")}">
     <div class="qline">
       <input class="qd" type="date" value="${esc(it.date || "")}" aria-label="実行日">
       <button type="button" class="qdc">日付クリア</button>
@@ -319,9 +323,9 @@ async function addFiles(row, files) {
   const imgs = [...files].filter((f) => f.type.startsWith("image/"));
   if (!imgs.length) return say("写真（画像）のファイルを入れてください。", true);
   for (const f of imgs) {
-    if (list.length >= IMG_MAX_PER_ITEM) { say(`写真は1行に${IMG_MAX_PER_ITEM}枚までです。`, true); break; }
+    if (list.length >= IMG_MAX_PER_ITEM) { say(`写真は1項目に${IMG_MAX_PER_ITEM}枚までです。`, true); break; }
     try { list.push({ id: newImgId(), data: await compressImage(f), fresh: true }); }
-    catch (e) { say(`「${f.name}」を入れられませんでした（${e.message}）`, true); }
+    catch (e) { say(`「${f.name}」を入れられませんでした（${errText(e)}）`, true); }
   }
   rowImgs.set(row, list);
   paintThumbs(row);
@@ -348,6 +352,8 @@ qr.addEventListener("drop", (e) => {
 });
 qr.addEventListener("paste", (e) => {   // 画面の写し（スクリーンショット）を Ctrl+V で貼れる
   const z = e.target.closest(".qrow");
+  // 項目の欄に文字を貼るときは文字として貼る（Excelのセルは文字と画像の両方が入っている・12-11）
+  if (e.target.matches && e.target.matches("input.qn") && [...(e.clipboardData?.types || [])].includes("text/plain")) return;
   const files = [...(e.clipboardData?.files || [])].filter((f) => f.type.startsWith("image/"));
   if (z && files.length) { e.preventDefault(); addFiles(z, files); }
 });
@@ -370,7 +376,21 @@ function qLoad() {
     ? `この物件のカードを読み込みました。直して「保存」を押してください。${ex.status === "done" ? "（済のカードです）" : ""}`
     : "";
 }
-function qClear() { $("qProp").value = ""; qCard = null; $("qRows").innerHTML = ""; qLoad(); }
+function qClear() { $("qProp").value = ""; qCard = null; qNewId = null; $("qRows").innerHTML = ""; qLoad(); }
+/** 作成欄に保存していない入力があるか（物件名・項目・写真） */
+function qDirty(ignoreProp = false) {
+  const rows = [...$("qRows").querySelectorAll(".qrow")];
+  if (qCard) {   // 読み込んだカード：行の数・項目・日付・済・写真が変わったか
+    const orig = qCard.checks || [];
+    if (rows.length !== orig.length && !(rows.length === 1 && !orig.length)) return true;
+    return rows.some((w, k) => {
+      const o = orig[k] || {}, pics = rowImgs.get(w) || [];
+      return w.querySelector(".qn").value.trim() !== (o.q || "") || w.querySelector(".qd").value !== w.dataset.od
+        || w.querySelector(".qc").checked !== (w.dataset.odone === "1") || pics.some((x) => x.fresh) || pics.length !== (o.imgs || []).length;
+    });
+  }
+  return (!ignoreProp && !!$("qProp").value.trim()) || rows.some((w) => w.querySelector(".qn").value.trim() || (rowImgs.get(w) || []).length);
+}
 function renderQuick() {
   const r = rooms.find((x) => x.userId === person);
   $("qTitle").textContent = r ? `作成（${r.name}さんへ）` : "作成";
@@ -379,9 +399,20 @@ function renderQuick() {
   if (qCard && !tasks.some((t) => t.id === qCard.id)) qClear();   // 読み込んでいたカードが消された
   if (!$("qRows").children.length) qLoad();
 }
-$("qProp").addEventListener("change", qLoad);
+let qPropPrev = "";
+$("qProp").addEventListener("focus", () => { qPropPrev = $("qProp").value; });
+$("qProp").addEventListener("change", () => {   // 別の物件を選ぶと行が入れ替わる。入力の途中なら確認（12-11）
+  const r = rooms.find((x) => x.userId === person), prop = $("qProp").value.trim();
+  const target = r && prop ? findCard(r.userId, prop) : null;
+  if ((target ? target.id : null) === (qCard ? qCard.id : null)) { qPropPrev = $("qProp").value; return; }   // 行は入れ替わらない（名前の打ち直し・新しい物件のまま）
+  if (qDirty(true) && !confirm("作成欄の入力が消えます（まだ保存していません）。物件を切り替えてよろしいですか？")) { $("qProp").value = qPropPrev; return; }
+  qLoad(); qPropPrev = $("qProp").value;
+});
 $("qAddRow").addEventListener("click", () => qAddRow());
-$("qClear").addEventListener("click", qClear);
+$("qClear").addEventListener("click", () => {
+  if (qDirty() && !confirm("作成欄の入力を全部消します（まだ保存していません）。よろしいですか？")) return;
+  qClear();
+});
 $("qRows").addEventListener("click", (e) => {
   const c = e.target.closest("button.qdc");
   if (c) { c.closest(".qrow").querySelector(".qd").value = ""; return; }
@@ -396,14 +427,17 @@ $("qRows").addEventListener("click", (e) => {
   if (th) { const x = (rowImgs.get(th.closest(".qrow")) || [])[Number(th.dataset.j)]; if (x && x.data) showImage(x.data); return; }
   const x = e.target.closest("button.x");
   if (!x) return;
-  x.closest(".qrow").remove();
+  const row = x.closest(".qrow"), q = row.querySelector(".qn").value.trim(), saved = qCard && row.dataset.i !== "";
+  const pics = (rowImgs.get(row) || []).length;
+  if ((q || pics) && !confirm(`「${q || "（名前なし）"}」を削除します。${saved ? "\n「保存」を押すと、相手の答え" + (pics ? "と写真" : "") + "も消えます。" : ""}\nよろしいですか？`)) return;
+  row.remove();
   if (!$("qRows").children.length) qAddRow();
 });
 let templates = null;   // null＝まだ保存していない → 最初のひな形5つ
 const tplList = () => (Array.isArray(templates) ? templates : TEMPLATE_CHECKS);
 function renderTpl() {
   const list = tplList();
-  $("qTpl").innerHTML = `<span class="lbl">よく使う項目（押すと行に入ります）</span>` +
+  $("qTpl").innerHTML = `<span class="lbl">よく使う項目（押すと作成欄に入ります）</span>` +
     list.map((q, i) => `<button type="button" data-q="${i}">＋${esc(q)}</button>`).join("") +
     `<button type="button" id="tplToggle">${$("tplEdit").hidden ? "✎ 編集" : "編集を閉じる"}</button>`;
   if (!$("tplEdit").hidden) {
@@ -416,7 +450,7 @@ async function saveTemplates(next) {
     await setDoc(doc(db, "remindRooms", "main"), { templates: next, updatedAtISO: new Date().toISOString() }, { merge: true });
     templates = next;
     renderTpl();
-  } catch (e) { say(`よく使う項目を保存できませんでした（${e.code || e.message}）`, true); }
+  } catch (e) { say(`よく使う項目を保存できませんでした（${errText(e)}）`, true); }
 }
 $("qTpl").addEventListener("click", (e) => {
   if (e.target.closest("#tplToggle")) { $("tplEdit").hidden = !$("tplEdit").hidden; renderTpl(); return; }
@@ -430,7 +464,11 @@ $("qTpl").addEventListener("click", (e) => {
 });
 $("tplEdit").addEventListener("click", (e) => {
   const d = e.target.closest("button[data-tdel]");
-  if (d) { const list = [...tplList()]; list.splice(Number(d.dataset.tdel), 1); saveTemplates(list); return; }
+  if (d) {
+    const list = [...tplList()], q = list[Number(d.dataset.tdel)];
+    if (!confirm(`よく使う項目から「${q}」を削除します。よろしいですか？`)) return;
+    list.splice(Number(d.dataset.tdel), 1); saveTemplates(list); return;
+  }
   if (e.target.closest("#tplAdd")) {
     const q = $("tplNew").value.trim();
     if (!q) return;
@@ -448,6 +486,11 @@ $("qSend").addEventListener("click", async () => {
   if (!property) return say("物件名を入れてください。", true);
   const now = new Date().toISOString();
   const ex = qCard && tasks.find((t) => t.id === qCard.id);
+  // 読み込んだあとに項目が削除・追加されていたら、行の番号がずれるので保存しない（12-11）
+  const sig = (c) => JSON.stringify((c.checks || []).map((x) => [x.q, x.addedAtISO || ""]));
+  if (ex && sig(ex) !== sig(qCard)) {
+    return say("読み込んだあとに、このカードの項目が変わりました。下の一覧でこのカードの「編集」をもう一度押してください（入力した内容は消えます）。", true);
+  }
   let added = 0;
   const newImgs = [];   // 書く写真 [{id, data}]
   const items = [...$("qRows").querySelectorAll(".qrow")].map((w) => {
@@ -458,7 +501,13 @@ $("qSend").addEventListener("click", async () => {
     const imgs = pics.map((x) => x.id);
     pics.filter((x) => x.fresh).forEach((x) => newImgs.push(x));
     const orig = ex && w.dataset.i !== "" ? (ex.checks || [])[Number(w.dataset.i)] : null;
-    if (orig) return { ...orig, q, date, done, imgs };
+    if (orig) {
+      // 読み込んだあとに受け手が日付・済を直していても、西村さんが変えていなければ受け手の値を残す（12-11）
+      const keepDate = date === w.dataset.od, keepDone = done === (w.dataset.odone === "1");
+      if (keepDone) return { ...orig, q, date: keepDate ? (orig.date || "") : date, imgs };
+      const { preDone, ...o2 } = orig;   // 西村さんが済を変えたら preDone は外す
+      return { ...o2, q, date: keepDate ? (orig.date || "") : date, done, imgs };
+    }
     added++;
     return { ...newItem(q, now), date, done, imgs };
   }).filter(Boolean);
@@ -466,14 +515,14 @@ $("qSend").addEventListener("click", async () => {
   const keepIds = new Set(items.flatMap((x) => x.imgs || []));
   const dropIds = ex ? [...(ex.checks || []), ...(ex.todos || [])].flatMap((x) => x.imgs || []).filter((id) => !keepIds.has(id)) : [];
   if (!items.length && !(ex && (ex.todos || []).length)) {
-    return say(ex ? "行が1つもありません。カードごと消すときは、下の一覧の「消す」を押してください。" : "タスク名を1つは入れてください。", true);
+    return say(ex ? "項目が1つもありません。カードごと削除するときは、下の一覧の「削除」を押してください。" : "項目を1つは入れてください。", true);
   }
-  if (items.length > 40) return say("1つの物件に入れられる行は40までです。", true);
+  if (items.length > 40) return say("1つの物件に入れられる項目は40までです。", true);
   $("qSend").disabled = true;
   try {
     // 写真を先に書く（カードが先に部屋へ届いても、写真が見つからないことが無いように）
     if (!ex && findCard(r.userId, property)) return say("同じ物件名のカードがあります。物件名を選び直してください。", true);
-    const cardId = ex ? ex.id : newKey();
+    const cardId = ex ? ex.id : (qNewId ||= newKey());
     if (newImgs.length) say(`写真 ${newImgs.length}枚を保存しています…`);
     for (const x of newImgs) {
       await setDoc(doc(db, "remindTasks", cardId, "images", x.id), { data: x.data, atISO: now });
@@ -485,7 +534,7 @@ $("qSend").addEventListener("click", async () => {
         property, checks: items, status: st, doneAtISO: st === "done" ? (ex.doneAtISO || now) : "",
         resend: added > 0 ? true : !!ex.resend, updatedAtISO: now,
       });
-      say(`「${property}」を保存しました。${added ? `足した ${added}行は1〜2分で「${r.roomTitle || r.name}」に出ます。` : ""}`);
+      say(`「${property}」を保存しました。${added ? `足した ${added}項目は1〜2分で「${r.roomTitle || r.name}」に出ます。` : ""}`);
     } else {
       await setDoc(doc(db, "remindTasks", cardId), {
         toName: r.name, toUserId: r.userId, channelId: r.channelId, roomTitle: r.roomTitle || "",
@@ -498,7 +547,7 @@ $("qSend").addEventListener("click", async () => {
     await dropImages(cardId, dropIds);
     qClear();
   } catch (e) {
-    say(`できませんでした（${e.code || e.message}）`, true);
+    say(`できませんでした（${errText(e)}）`, true);
   } finally { $("qSend").disabled = false; }
 });
 
@@ -508,7 +557,7 @@ function renderRooms() {
   $("roomList").innerHTML = rooms.length ? rooms.map((r, i) => `<div class="card">
       <label class="f">名前<input data-rname="${i}" maxlength="20" value="${esc(r.name)}"></label>
       <label class="f">トークルームID<input data-rid="${i}" maxlength="64" value="${esc(r.channelId)}"></label>
-      <div class="sub">部屋の名前：${r.roomTitle ? esc(r.roomTitle) : "（PCが確かめ中）"}${r.roomError ? ` <span class="tag red">${esc(r.roomError)}</span>` : ""}</div>
+      <div class="sub">部屋の名前：${r.roomTitle ? esc(r.roomTitle) : "（PCで確認中）"}${r.roomError ? ` <span class="tag red">${esc(r.roomError)}</span>` : ""}</div>
       <div class="row"><button data-rsave="${i}" class="primary">保存</button><button data-rdel="${i}" class="danger">削除</button></div>
     </div>`).join("") : "<p>まだ登録がありません。</p>";
 }
@@ -546,7 +595,7 @@ $("roomList").addEventListener("click", async (e) => {
       await saveRooms(rooms.filter((_, j) => j !== i), removed);
       say(`「${r.name}」を削除しました。`);
     }
-  } catch (err) { say(`できませんでした（${err.code || err.message}）`, true); }
+  } catch (err) { say(`できませんでした（${errText(err)}）`, true); }
 });
 $("rAdd").addEventListener("click", async () => {
   const name = $("rName").value.trim(), ch = $("rId").value.trim();
@@ -558,7 +607,7 @@ $("rAdd").addEventListener("click", async () => {
     await saveRooms([...rooms, r], (await loadRemoved()).filter((x) => x !== ch));
     $("rName").value = ""; $("rId").value = "";
     say(`「${name}」を足しました。PCが1〜2分でトークルームを確かめます。`);
-  } catch (err) { say(`足せませんでした（${err.code || err.message}）`, true); }
+  } catch (err) { say(`足せませんでした（${errText(err)}）`, true); }
 });
 
 function refreshTo() {
@@ -586,10 +635,10 @@ async function deleteDoneItems(t, kind, i) {
   const keep = (k) => (t[k] || []).filter((x, j) => (kind ? !(k === kind && j === i) : !x.done));
   const next = { checks: keep("checks"), todos: keep("todos") };
   if (!next.checks.length && !next.todos.length) {
-    if (!confirm(`「${t.property}」の項目が無くなるので、カードごと消します。元に戻せません。よろしいですか？`)) return;
+    if (!confirm(`「${t.property}」の項目が無くなるので、カードごと削除します。元に戻せません。よろしいですか？`)) return;
     await deleteDoc(doc(db, "remindTasks", t.id));
     await dropImages(t.id, imgIdsOf([...(t.checks || []), ...(t.todos || [])]));
-    say(`「${t.property}」を消しました。`);
+    say(`「${t.property}」を削除しました。`);
     return;
   }
   const st = allDone(next) ? "done" : "open";
@@ -614,7 +663,7 @@ function renderList() {
       : (a.due || "9999") !== (b.due || "9999") ? ((a.due || "9999") < (b.due || "9999") ? -1 : 1)
       : (a.createdAtISO < b.createdAtISO ? -1 : 1)));
     const openItems = arr.reduce((n, t) => n + [...(t.checks || []), ...(t.todos || [])].filter((x) => !x.done).length, 0);
-    html += `<h2>${esc(name)}さん（物件 ${arr.filter((t) => t.status === "open").length}件・未確定 ${openItems}項目）</h2>`;
+    html += `<h2>${esc(name)}さん（物件 ${arr.filter((t) => t.status === "open").length}件・未済 ${openItems}項目）</h2>`;
     for (const t of arr) {
       const od = false;   // 締め日は使わない（項目の日付でお知らせ）
       const sent = t.sentError ? `<span class="tag red">送れていない：${esc(t.sentError)}</span>`
@@ -631,7 +680,7 @@ function renderList() {
           ${t.status === "open" ? "" : `<button data-act="reopen" data-id="${esc(t.id)}">未済に戻す</button>`}
           <button data-act="quick" data-id="${esc(t.id)}">編集</button>
           ${[...checks, ...todos].some((x) => x.done) ? `<button data-act="deldone" data-id="${esc(t.id)}" class="danger">済の項目をまとめて削除</button>` : ""}
-          <button data-act="del" data-id="${esc(t.id)}" class="danger">消す</button>
+          <button data-act="del" data-id="${esc(t.id)}" class="danger">削除</button>
         </div>
       </div>`;
     }
@@ -656,13 +705,14 @@ $("list").addEventListener("click", async (e) => {
       const t = tasks.find((x) => x.id === b.dataset.id);
       if (!t) return;
       const n = [...(t.checks || []), ...(t.todos || [])].filter((x) => x.done).length;
-      if (!confirm(`「${t.property}」の済の項目 ${n}件を削除します。元に戻せません。よろしいですか？`)) return;
+      if (!confirm(`「${t.property}」の済の ${n}項目を削除します。元に戻せません。よろしいですか？`)) return;
       await deleteDoneItems(t);
       return;
     }
     if (tg) {
       const t = tasks.find((x) => x.id === tg.dataset.tog), kind = tg.dataset.kind, i = Number(tg.dataset.i);
-      const next = { ...t, [kind]: t[kind].map((x, j) => (j === i ? { ...x, done: !x.done } : x)) };
+      // 西村さんが印を変えたら、受け手の「済を取り消す」で戻す印（preDone）は外す（12-11）
+      const next = { ...t, [kind]: t[kind].map(({ preDone, ...x }, j) => (j === i ? { ...x, done: !x.done } : preDone === undefined ? x : { ...x, preDone })) };
       const st = allDone(next) ? "done" : "open";
       await updateDoc(doc(db, "remindTasks", t.id), { [kind]: next[kind], status: st, doneAtISO: st === "done" ? now : "", updatedAtISO: now });
       return;
@@ -672,6 +722,7 @@ $("list").addEventListener("click", async (e) => {
     if (b.dataset.act === "quick") {   // このカードを上の作成欄に読み込んで直す
       const t = tasks.find((x) => x.id === id);
       if (!t) return;
+      if (qDirty() && !confirm("作成欄の入力が消えます（まだ保存していません）。このカードを読み込んでよろしいですか？")) return;
       $("qProp").value = t.property; qCard = null; $("qRows").innerHTML = ""; qLoad();
       $("qProp").scrollIntoView({ behavior: "smooth", block: "start" });
       return;
@@ -679,11 +730,11 @@ $("list").addEventListener("click", async (e) => {
     if (b.dataset.act === "reopen") await updateDoc(doc(db, "remindTasks", id), { status: "open", doneAtISO: "", updatedAtISO: now });
     if (b.dataset.act === "del") {
       const t = tasks.find((x) => x.id === id);
-      if (!confirm(`「${t ? t.property : ""}」を消します。元に戻せません。よろしいですか？`)) return;
+      if (!confirm(`「${t ? t.property : ""}」を削除します。元に戻せません。よろしいですか？`)) return;
       await deleteDoc(doc(db, "remindTasks", id));
       if (t) await dropImages(id, imgIdsOf([...(t.checks || []), ...(t.todos || [])]));
     }
-  } catch (err) { say(`できませんでした（${err.code || err.message}）`, true); }
+  } catch (err) { say(`できませんでした（${errText(err)}）`, true); }
 });
 
 /* ---------- 切り替え・ログイン ---------- */
@@ -698,7 +749,7 @@ $("tabList").addEventListener("click", () => tab("list"));
 
 $("loginBtn").addEventListener("click", async () => {
   try { await signInWithPopup(auth, new GoogleAuthProvider()); }
-  catch (e) { if (e.code !== "auth/popup-closed-by-user") say(`ログインできませんでした（${e.code}）`, true); }
+  catch (e) { if (e.code !== "auth/popup-closed-by-user") say(`ログインできませんでした（${errText(e)}）`, true); }
 });
 $("logout").addEventListener("click", (e) => { e.preventDefault(); signOut(auth); });
 
@@ -715,7 +766,7 @@ onAuthStateChanged(auth, async (user) => {
     $("label").textContent = "";
     $("msg").innerHTML = e.code === "permission-denied"
       ? '<p class="err">この画面は西村さん専用です。西村さんの会社の Google アカウントでログインしてください。</p>'
-      : `<p class="err">読み込めませんでした（${esc(e.code)}）</p>`;
+      : `<p class="err">読み込めませんでした（${esc(errText(e))}）</p>`;
     return;
   }
   renderPeople();
@@ -727,12 +778,12 @@ onAuthStateChanged(auth, async (user) => {
   const u1 = onSnapshot(collection(db, "remindTasks"), (qs) => {
     tasks = qs.docs.map((d) => ({ id: d.id, ...d.data() }));
     const open = tasks.filter((t) => t.status === "open").length;
-    $("tabList").textContent = `一覧（未済 ${open}）`;
+    $("tabList").textContent = `一覧（物件 ${open}）`;
     renderPeople();
     renderList();
     renderQuick();
     preview();
-  }, (e) => { $("list").innerHTML = `<p class="err">一覧を読めませんでした（${esc(e.code)}）</p>`; });
+  }, (e) => { $("list").innerHTML = `<p class="err">一覧を読めませんでした（${esc(errText(e))}）</p>`; });
   // PC が部屋の名前を確かめて埋めたら、すぐ画面にも出す（入力中の欄は描き直さない）
   const u2 = onSnapshot(doc(db, "remindRooms", "main"), (s) => {
     rooms = s.exists() ? (s.data().rooms || []) : [];

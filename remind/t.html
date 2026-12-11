@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="apple-mobile-web-app-title" content="設計リマインド">
 <meta name="theme-color" content="#556529">
-<link rel="stylesheet" href="remind.css?v=8">
+<link rel="stylesheet" href="remind.css?v=9">
 </head>
 <body>
 <header>
@@ -31,9 +31,9 @@
 
     <div id="todoWrap"><h2>やること</h2><div id="todos"></div></div>
 
-    <p class="note">日付の前日・当日・過ぎたもの、作成から3日たっても日付が入っていないものは、毎朝9時のまとめでお知らせします。</p>
+    <p class="note">日付の前日・当日・過ぎたもの、日付が入っていないものは、毎朝9時（火曜は休み）のまとめでお知らせします。</p>
 
-    <h2>まとめて</h2>
+    <h2>全部終わったとき</h2>
     <div id="doneArea"></div>
   </div>
 </main>
@@ -43,11 +43,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
 import { getFirestore, doc, getDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
-import { esc, todayStr, dueLabel, isOverdue, allDone, showImage } from "./remind.js?v=4";
+import { esc, todayStr, dueLabel, isOverdue, allDone, showImage, errText, IMG_ID_RE } from "./remind.js?v=5";
 
 /*
  * 受け手が開く1件（1物件）の画面。ログインなし・リンクの鍵（?k=）で開く。
- * 変えられるのは 項目の■・確認事項の日付とひとこと・締め日・済 だけ（firestore.rules の publicEdit）。
+ * 変えられるのは 項目の■・確認事項の日付とひとこと・済 だけ（firestore.rules の publicEdit）。
  * 確認事項の答え（日付・未定・ひとこと）は画面下の「保存」1回でまとめて書き、events に1件（type:answers）足す。
  * PCがそれを1通にして西村さんの個人トークへ知らせる。■は知らせない。
  * 項目が全部■になったらカードは自動で「済」、1つでも□に戻れば「未済」。
@@ -59,12 +59,11 @@ const ref = key ? doc(db, "remindTasks", key) : null;
 let t = null;
 const drafts = {};   // 入力途中の答え { i: {date, note} }
 const openNote = new Set();   // ひとことを開いている項目の番号
-/** "2026-12-01" → "12/1(火)" */
+/** "2026-12-01" → "12/1（火）"（画面の日付は全角かっこにそろえる・12-11） */
 function shortDate(s) {
   const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
   if (!m) return s || "";
-  const w = "日月火水木金土"[new Date(+m[1], +m[2] - 1, +m[3]).getDay()];
-  return `${+m[2]}/${+m[3]}(${w})`;
+  return dueLabel(s);
 }
 
 function say(s, err = false) {
@@ -85,17 +84,17 @@ function render() {
     const d = draftOf(i), op = openNote.has(i);
     return `<div class="card chk1 ${c.done ? "ok" : ""} ${op ? "open" : ""}" data-row="${i}">
       <div class="l1">
-        <input type="checkbox" data-kind="checks" data-i="${i}" ${c.done ? "checked" : ""} aria-label="済">
+        <label class="cbhit"><input type="checkbox" data-kind="checks" data-i="${i}" ${c.done ? "checked" : ""} aria-label="済"></label>
         <span class="q" data-open="${i}">${esc(c.q)}</span>
         <button type="button" class="chip dt" data-open="${i}" data-pick="1"><span class="cl">日付</span><span class="cv"></span></button>
         <button type="button" class="chip nt" data-open="${i}"><span class="cl">ひとこと</span><span class="cv"></span></button>
       </div>
-      ${(c.imgs || []).length ? `<div class="thumbs">${c.imgs.map((id) => `<div class="th ${imgCache.get(id) ? "" : "loading"}" data-img="${esc(id)}">${imgCache.get(id) ? `<img src="${imgCache.get(id)}" alt="写真">` : ""}</div>`).join("")}</div>` : ""}
+      ${imgsOf(c).length ? `<div class="thumbs">${imgsOf(c).map((id) => `<div class="th ${imgCache.get(id) ? "" : "loading"}" data-img="${esc(id)}">${imgCache.get(id) ? `<img src="${imgCache.get(id)}" alt="写真">` : ""}</div>`).join("")}</div>` : ""}
       <div class="l2" ${op ? "" : "hidden"}>
         <div class="er"><span class="lb">日付</span>
           <input type="date" data-date="${i}" value="${esc(d.date)}">
           <button type="button" class="tbd" data-tbd="${i}">未定</button>
-          <button type="button" class="clr" data-clr="${i}">消す</button></div>
+          <button type="button" class="clr" data-clr="${i}">クリア</button></div>
         <div class="er"><span class="lb">ひとこと</span>
           <input type="text" data-note="${i}" maxlength="200" placeholder="例：10時、施主確認中" value="${esc(d.note)}"></div>
       </div>
@@ -103,7 +102,7 @@ function render() {
   }).join("");
   checks.forEach((_, i) => paintRow(i));
   paintBar();
-  loadImgs(checks.flatMap((c) => c.imgs || []));
+  loadImgs(checks.flatMap(imgsOf));
 
   $("todoWrap").hidden = !todos.length;
   $("todos").innerHTML = todos.map((x, i) => `<label class="card chk">
@@ -118,12 +117,13 @@ function render() {
 }
 
 const now = () => new Date().toISOString();
+const imgsOf = (c) => (Array.isArray(c.imgs) ? c.imgs.filter((x) => typeof x === "string") : []);
 
 /* 12-08 確認事項ごとの写真（remindTasks/{鍵}/images/{番号}）。番号ごとに1件読む。押すと大きく見る */
 const imgCache = new Map(), imgLoading = new Set();
 function loadImgs(ids) {
   for (const id of ids) {
-    if (imgCache.has(id) || imgLoading.has(id)) continue;
+    if (!IMG_ID_RE.test(id) || imgCache.has(id) || imgLoading.has(id)) continue;   // 番号の形でないものは読まない
     imgLoading.add(id);
     getDoc(doc(db, "remindTasks", key, "images", id)).then((s) => {
       const d = s.exists() ? s.data().data : "";
@@ -140,29 +140,53 @@ document.addEventListener("click", (e) => {
   if (th && imgCache.get(th.dataset.img)) showImage(imgCache.get(th.dataset.img));
 });
 
+/** 「全部終わった」の前の■を覚える印（preDone）を外す。1つでも手で付け外ししたら、取り消しで戻す対象から外す */
+const noPre = (arr) => (arr || []).map(({ preDone, ...x }) => x);
+
 /** 項目の■を付け外しする。全部■ならカードも済に */
 async function toggle(kind, i, done) {
-  const next = { ...t, [kind]: t[kind].map((x, j) => (j === i ? { ...x, done } : x)) };
+  say("");   // 前の知らせ（「印は全部付いたままです」など）を消す
+  const wasDone = t.status === "done";
+  const base = { ...t, checks: noPre(t.checks), todos: noPre(t.todos) };
+  const next = { ...base, [kind]: base[kind].map((x, j) => (j === i ? { ...x, done } : x)) };
   const st = allDone(next) ? "done" : "open";
   const n = now();
   try {
-    await updateDoc(ref, { [kind]: next[kind], status: st, doneAtISO: st === "done" ? n : "", updatedAtISO: n });
-    if (st === "done" && t.status !== "done") say("全部に印が付いたので、済にしました。ありがとうございます。");
-  } catch (e) { say(`できませんでした（${e.code || e.message}）。もう一度押してください。`, true); }
+    await updateDoc(ref, { checks: next.checks, todos: next.todos, status: st, doneAtISO: st === "done" ? n : "", updatedAtISO: n });
+    if (st === "done" && !wasDone) say("全部に印が付いたので、済にしました。ありがとうございます。");
+  } catch (e) { say(`できませんでした（${errText(e)}）。もう一度押してください。`, true); render(); }
 }
 
-/** 「全部終わった」＝すべて■にして済。取り消しはカードだけ未済に戻す */
+/** 「全部終わった」＝確認してから、すべて■にして済。押す前の■は preDone に覚えておき、
+ *  「済を取り消す」で押す前の状態に戻す（12-11 見直し役の指摘：押し間違えても戻せるように） */
 async function setAll(done) {
   const n = now();
   const upd = { status: done ? "done" : "open", doneAtISO: done ? n : "", updatedAtISO: n };
   if (done) {
-    upd.todos = (t.todos || []).map((x) => ({ ...x, done: true }));
-    upd.checks = (t.checks || []).map((x) => ({ ...x, done: true }));
+    const left = [...(t.checks || []), ...(t.todos || [])].filter((x) => !x.done).length;
+    if (left && !confirm(`まだ印の無い ${left}項目にも印を付けて、済にします。\n（あとで「済を取り消す」で戻せます）\nよろしいですか？`)) return;
+    const all = (arr) => (arr || []).map((x) => ({ ...x, preDone: !!x.done, done: true }));
+    upd.todos = all(t.todos);
+    upd.checks = all(t.checks);
+  }
+  const hadPre = [...(t.checks || []), ...(t.todos || [])].some((x) => x.preDone !== undefined);
+  if (!done && !hadPre && allDone(t)) {   // 押す前の印を覚えていない（1つずつ全部押した等）：カードは済のまま
+    say("印は全部付いたままです。終わっていない項目の□を押して外すと、未済に戻ります。");
+    return;
+  }
+  if (!done) {
+    const back = (arr) => (arr || []).map(({ preDone, ...x }) => (preDone === undefined ? x : { ...x, done: preDone }));
+    upd.todos = back(t.todos);
+    upd.checks = back(t.checks);
+    if (allDone(upd)) {   // 押す前も全部■だった：戻しても全部■なので済のまま
+      say("印は全部付いたままです。終わっていない項目の□を押して外すと、未済に戻ります。");
+      return;
+    }
   }
   try {
     await updateDoc(ref, upd);
-    say(done ? "済にしました。ありがとうございます。" : "済を取り消しました。");
-  } catch (e) { say(`できませんでした（${e.code || e.message}）。もう一度押してください。`, true); }
+    say(done ? "済にしました。ありがとうございます。" : hadPre ? "済を取り消しました。印は押す前の状態に戻しました。" : "済を取り消しました。");
+  } catch (e) { say(`できませんでした（${errText(e)}）。もう一度押してください。`, true); }
 }
 
 document.addEventListener("change", (e) => {
@@ -258,19 +282,19 @@ $("saveAll").addEventListener("click", async () => {
     t = { ...t, checks, events };
     render();
     say(`${items.length}件を保存しました。西村さんに届きます。`);
-  } catch (err) { say(`保存できませんでした（${err.code || err.message}）。もう一度押してください。`, true); paintBar(); }
+  } catch (err) { say(`保存できませんでした（${errText(err)}）。もう一度押してください。`, true); paintBar(); }
 });
 window.addEventListener("beforeunload", (e) => { if (t && dirtyList().length) { e.preventDefault(); e.returnValue = ""; } });
 
 if (!ref) { $("label").textContent = ""; say("リンクが正しくありません。LINE WORKS に届いたボタンから開いてください。", true); }
 else onSnapshot(ref, (snap) => {
-  if (!snap.exists()) { $("label").textContent = ""; $("content").hidden = true; say("このリマインドは見つかりません（取り消された可能性があります）。", true); return; }
+  if (!snap.exists()) { $("label").textContent = ""; $("content").hidden = true; say("このリマインドは見つかりません（削除された可能性があります）。", true); return; }
   t = snap.data();
   $("content").hidden = false;
   const a = document.activeElement;
   if (a && (a.type === "text" || a.type === "date")) return;  // 入力中は描き直さない
   render();
-}, (e) => { $("label").textContent = ""; say(`読み込めませんでした（${e.code}）`, true); });
+}, (e) => { $("label").textContent = ""; say(`読み込めませんでした（${errText(e)}）`, true); });
 </script>
 </body>
 </html>
