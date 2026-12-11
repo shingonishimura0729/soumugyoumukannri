@@ -40,13 +40,15 @@ export const TEMPLATE_CHECKS = ["ｶｰﾎﾟｰﾄ完了検査", "支給品確�
 /** 2026-12-04 → 12/4（金） */
 export const dateLabel = (d) => (d ? dueLabel(d) : "");
 
-/** 1項目を「□ 項目　12/4（金）　ひとこと」の1行の HTML にする */
+/** 1項目を「□ 項目　12/4（金）」の1行＋その下のひとことの段の HTML にする */
 export function itemHtml(it) {
   const mark = it.done ? "■" : "□";
-  const extra = [dateLabel(it.date) || (it.tbd ? "未定" : ""), it.note].filter(Boolean).map(esc).join("　");
+  // 12-11 本人指示：ひとことは日付と並べず、項目の下に左寄せで1段（携帯で細切れに折れて読めないため）
+  const extra = esc(dateLabel(it.date) || (it.tbd ? "未定" : ""));
+  const note = String(it.note ?? "").trim();
   // 写真があれば📷（PCが作る人ごとの一覧は枚数、カードは番号の並び・12-11）
   const n = Array.isArray(it.imgs) ? it.imgs.length : Number(it.imgs) || 0;
-  return `<div class="it ${it.done ? "ok" : ""}"><span class="mk">${mark}</span><span class="q">${esc(it.q)}${n ? ` <span class="sub">📷${n}</span>` : ""}</span>${extra ? `<span class="ans">${extra}</span>` : ""}</div>`;
+  return `<div class="it ${it.done ? "ok" : ""}"><span class="mk">${mark}</span><span class="q">${esc(it.q)}${n ? ` <span class="sub">📷${n}</span>` : ""}</span>${extra ? `<span class="ans">${extra}</span>` : ""}${note ? `<span class="hk">${esc(note)}</span>` : ""}</div>`;
 }
 
 /** 項目の新しい形 */

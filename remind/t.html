@@ -10,7 +10,7 @@
 <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
 <meta name="apple-mobile-web-app-title" content="設計リマインド">
 <meta name="theme-color" content="#556529">
-<link rel="stylesheet" href="remind.css?v=9">
+<link rel="stylesheet" href="remind.css?v=10">
 </head>
 <body>
 <header>
@@ -43,7 +43,7 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
 import { getFirestore, doc, getDoc, onSnapshot, updateDoc } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
-import { esc, todayStr, dueLabel, isOverdue, allDone, showImage, errText, IMG_ID_RE } from "./remind.js?v=5";
+import { esc, todayStr, dueLabel, isOverdue, allDone, showImage, errText, IMG_ID_RE } from "./remind.js?v=6";
 
 /*
  * 受け手が開く1件（1物件）の画面。ログインなし・リンクの鍵（?k=）で開く。
@@ -89,6 +89,7 @@ function render() {
         <button type="button" class="chip dt" data-open="${i}" data-pick="1"><span class="cl">日付</span><span class="cv"></span></button>
         <button type="button" class="chip nt" data-open="${i}"><span class="cl">ひとこと</span><span class="cv"></span></button>
       </div>
+      <div class="hk" data-open="${i}" ${d.note.trim() && !op ? "" : "hidden"}>${esc(d.note.trim())}</div>
       ${imgsOf(c).length ? `<div class="thumbs">${imgsOf(c).map((id) => `<div class="th ${imgCache.get(id) ? "" : "loading"}" data-img="${esc(id)}">${imgCache.get(id) ? `<img src="${imgCache.get(id)}" alt="写真">` : ""}</div>`).join("")}</div>` : ""}
       <div class="l2" ${op ? "" : "hidden"}>
         <div class="er"><span class="lb">日付</span>
@@ -215,6 +216,9 @@ function paintRow(i) {
   dt.querySelector(".cv").textContent = d.date ? shortDate(d.date) : d.tbd ? "未定" : "選ぶ";
   nt.classList.toggle("set", !!d.note.trim());
   nt.querySelector(".cv").textContent = d.note.trim() ? "あり" : "書く";
+  const hk = row.querySelector(".hk");   // 12-11 ひとことの中身を項目の下に見せる（開いている間は入力欄があるので隠す）
+  hk.textContent = d.note.trim();
+  hk.hidden = !d.note.trim() || op;
   row.querySelector(".tbd").classList.toggle("on", !d.date && d.tbd);
   row.classList.toggle("dirty", isDirty(i));
   row.classList.toggle("open", op);
@@ -255,7 +259,7 @@ $("checks").addEventListener("click", (e) => {
     paintRow(i);
     if (opening) {
       const row = o.closest(".chk1");
-      const target = o.dataset.pick ? row.querySelector("input[type=date]") : o.classList.contains("nt") ? row.querySelector("input[type=text]") : null;
+      const target = o.dataset.pick ? row.querySelector("input[type=date]") : (o.classList.contains("nt") || o.classList.contains("hk")) ? row.querySelector("input[type=text]") : null;
       if (target) { target.focus(); if (o.dataset.pick) { try { target.showPicker(); } catch { /* 無視 */ } } }
     }
   }

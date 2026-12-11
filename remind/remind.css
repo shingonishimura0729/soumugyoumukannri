@@ -46,6 +46,15 @@ textarea { width: 100%; min-height: 64px; resize: vertical; line-height: 1.6; }
 .it .ans { color: #333; text-align: right; }
 .it.ok { color: #999; }
 .it.ok .ans { color: #999; }
+/* 12-11 ひとこと：項目の下に左寄せの1段（吹き出しの印＋薄い黄色） */
+.hk { display: block; background: #fff8e1; border-left: 3px solid #e2c86e; border-radius: 0 6px 6px 0; padding: 4px 8px 4px 24px; margin: 3px 0 2px; font-size: 14px; line-height: 1.5; color: #4a3b00; white-space: pre-wrap; word-break: break-all; position: relative; }
+.hk::before { content: ""; position: absolute; left: 6px; top: 7px; width: 13px; height: 13px; background: #a07c10; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H10l-5 4v-4H4z'/%3E%3C/svg%3E") center/contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linejoin='round'%3E%3Cpath d='M4 5h16v11H10l-5 4v-4H4z'/%3E%3C/svg%3E") center/contain no-repeat; }
+.hk[hidden] { display: none; }
+.it .hk { grid-column: 2 / 4; }
+.it.ok .hk { color: #999; background: #f4f4f0; border-left-color: #ccc; }
+.it.ok .hk::before { background: #aaa; }
+.chk1 .hk { margin: 6px 0 0 36px; cursor: pointer; }
+.chk1.ok .hk { color: #999; background: #f4f4f0; border-left-color: #ccc; }
 .items { margin-top: 6px; }
 .items h3 { font-size: 13px; color: var(--sub); margin: 8px 0 2px; font-weight: 400; }
 .tpl { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
