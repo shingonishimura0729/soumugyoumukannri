@@ -370,7 +370,7 @@ function koujiName(big,mid,sm){const n=x=>hanK(x);if(big==='ｶｰﾎﾟｰﾄ')
 const ZK='アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲンァィゥェォッャュョー',HK='ｱｲｳｴｵｶｷｸｹｺｻｼｽｾｿﾀﾁﾂﾃﾄﾅﾆﾇﾈﾉﾊﾋﾌﾍﾎﾏﾐﾑﾒﾓﾔﾕﾖﾗﾘﾙﾚﾛﾜｦﾝｧｨｩｪｫｯｬｭｮｰ';
 function hanK(t){let o='';for(const c of String(t||'')){const d=c.normalize('NFD');const i=ZK.indexOf(d[0]);if(i>=0&&d.length===1)o+=HK[i];else if(i>=0&&d[1]==='\u3099')o+=HK[i]+'ﾞ';else if(i>=0&&d[1]==='\u309a')o+=HK[i]+'ﾟ';else if(c==='ヴ')o+='ｳﾞ';else if(/[０-９Ａ-Ｚａ-ｚ]/.test(c))o+=String.fromCharCode(c.charCodeAt(0)-0xFEE0);else o+=c}return o}
 // 送る文の工事名：前の形（大 中 小を空白でつないだもの）は工事名に、それ以外もｶﾀｶﾅ・数字を半角に
-function kName(t){t=String(t||'').trim();for(const [big,mids] of KOUJI)for(const [mid,sms] of mids){const head=(big===mid||big==='付帯工事')?mid:big+' '+mid;if(t===head)return koujiName(big,mid,null);for(const sm of sms)if(t===head+' '+sm)return koujiName(big,mid,sm)}return hanK(t)}
+function kName(t){t=String(t||'').trim();if(t==='納品（TimeTreeに品名なし）')return '納品（品名なし）';for(const [big,mids] of KOUJI)for(const [mid,sms] of mids){const head=(big===mid||big==='付帯工事')?mid:big+' '+mid;if(t===head)return koujiName(big,mid,null);for(const sm of sms)if(t===head+' '+sm)return koujiName(big,mid,sm)}return hanK(t)}
 const HOLC={};function jpHol(y){if(HOLC[y])return HOLC[y];const m={};const pad=n=>String(n).padStart(2,'0');const K=(mo,d)=>y+'-'+pad(mo)+'-'+pad(d);const add=(mo,d,n)=>{m[K(mo,d)]=n};const nthMon=(mo,n)=>{const w=new Date(y,mo-1,1).getDay();return 1+((8-w)%7)+(n-1)*7};add(1,1,'元日');add(1,nthMon(1,2),'成人の日');add(2,11,'建国記念の日');add(2,23,'天皇誕生日');const b=Math.floor((y-1980)/4);add(3,Math.floor(20.8431+0.242194*(y-1980)-b),'春分の日');add(4,29,'昭和の日');add(5,3,'憲法記念日');add(5,4,'みどりの日');add(5,5,'こどもの日');add(7,nthMon(7,3),'海の日');add(8,11,'山の日');add(9,nthMon(9,3),'敬老の日');add(9,Math.floor(23.2488+0.242194*(y-1980)-b),'秋分の日');add(10,nthMon(10,2),'スポーツの日');add(11,3,'文化の日');add(11,23,'勤労感謝の日');const ks=Object.keys(m).sort();const nx=k=>{const d=new Date(k+'T00:00:00');d.setDate(d.getDate()+1);return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};for(const k of ks){const a=nx(k),c=nx(a);if(!m[a]&&m[c]&&new Date(a+'T00:00:00').getDay()!==0)m[a]='国民の休日'}for(const k of Object.keys(m).sort()){if(new Date(k+'T00:00:00').getDay()===0){let d=nx(k);while(m[d])d=nx(d);if(d.slice(0,4)===String(y))m[d]='振替休日'}}return HOLC[y]=m}
 function holName(k){return jpHol(+k.slice(0,4))[k]||''}
 const PALETTE=['#2f9e5b','#b8860b','#9a6b3f','#2c3e8f','#d0506a','#3a3a3a','#2f6f9f','#6b4f2a','#e06c9f','#9b7fd1','#8e44ad','#c0392b','#6b7280','#556529','#0f766e','#c0681a'];
@@ -469,7 +469,7 @@ function spanL(lb,ev){return lb+span(ev)}
 function tl(ev){return ev.time?'\n時間 : '+ev.time:''}
 function hito(ev){return ev.title&&!['×他物件','他物件施工分','入れない日','自社施工分'].includes(ev.title)?ev.title:''}
 // 送る文の共通の形：【種類】／〇〇様邸／日にち／時間／・工事内容
-// 定型の行は LINE WORKS の枠（全角13字ほど）で折れないように、見出しは「日付 : 」の形（半角）・期間も1行・変更前は「変更前 : 」（12-11本人決定。実機で12/28(月)〜12/31(木)が1行に入るのを確認）
+// 定型の行は LINE WORKS の枠（全角13字ほど）で折れないように、見出しは「日付 : 」の形（半角）・期間も1行・変更前は「前回 : 」（12-11本人決定。実機で12/28(月)〜12/31(木)が1行に入るのを確認）
 function quiet(ev){return isFuka(ev.label)||ev.label==='yobi'}
 function whoIn(){return me()?'\n入れた人 : '+byLabel(me()):''}
 function blk(tag,ev){if(isFuka(ev.label))return '【'+tag+'】\n'+spanL('日付 : ',ev)+tl(ev)+(hito(ev)?'\nひとこと : '+hito(ev):'');return head1(tag,ev)+'\n'+(isN(ev.label)?'納品日 : '+F(ev.s):spanL('日付 : ',ev))+tl(ev)+wlx(ev)}
@@ -492,15 +492,15 @@ function changeText(a,b){
   const kind=lab(a.label).k!==lab(b.label).k,date=a.s!==b.s||(a.e||a.s)!==(b.e||b.s);
   const tag=kind?'予定の変更':fb?'×他物件の変更':date?'日程変更':'予定の変更';
   L.push('【'+tag+'】');if(!fb)L.push(siteOf(b));
-  if(!fa&&!fb&&(a.site||'')!==(b.site||''))L.push('変更前 : '+siteOf(a));
-  if(kind){L.push('種類 : '+lab(b.label).name);L.push('変更前 : '+lab(a.label).name)}
-  L.push(nd?'納品日 : '+F(b.s):spanL('日付 : ',b));if(date)L.push(isN(a.label)?'変更前 : '+F(a.s):spanL('変更前 : ',a));
-  {const tc=(a.time||'')!==(b.time||'');if(b.time||tc)L.push('時間 : '+(b.time||'なし'));if(tc)L.push('変更前 : '+(a.time||'なし'))}
-  if(fb){if(hito(b))L.push('ひとこと : '+hito(b));if(fa&&hito(a)!==hito(b))L.push('変更前 : '+(hito(a)||'なし'))}
+  if(!fa&&!fb&&(a.site||'')!==(b.site||''))L.push('前回 : '+siteOf(a));
+  if(kind){L.push('種類 : '+lab(b.label).name);L.push('前回 : '+lab(a.label).name)}
+  L.push(nd?'納品日 : '+F(b.s):spanL('日付 : ',b));if(date)L.push(isN(a.label)?'前回 : '+F(a.s):spanL('前回 : ',a));
+  {const tc=(a.time||'')!==(b.time||'');if(b.time||tc)L.push('時間 : '+(b.time||'なし'));if(tc)L.push('前回 : '+(a.time||'なし'))}
+  if(fb){if(hito(b))L.push('ひとこと : '+hito(b));if(fa&&hito(a)!==hito(b))L.push('前回 : '+(hito(a)||'なし'))}
   else{const w=wl(b);if(w)L.push('■施工内容',w);if(!fa&&wl(a)!==wl(b))L.push('工事内容を変更しました')}
   if(isN(b.label)){const ic=(a.inst||'')!==(b.inst||''),pc=(a.place||'')!==(b.place||'');
-    if(b.inst||ic)L.push('納品指示日 : '+(F(b.inst)||'なし'));if(ic)L.push('変更前 : '+(F(a.inst)||'なし'));
-    if(b.place||pc)L.push('置き場所 : '+(b.place||'なし'));if(pc)L.push('変更前 : '+(a.place||'なし'))}
+    if(b.inst||ic)L.push('納品指示日 : '+(F(b.inst)||'なし'));if(ic)L.push('前回 : '+(F(a.inst)||'なし'));
+    if(b.place||pc)L.push('置き場所 : '+(b.place||'なし'));if(pc)L.push('前回 : '+(a.place||'なし'))}
   if(me())L.push('変えた人 : '+byLabel(me()));
   return L.join('\n');
 }
@@ -513,7 +513,7 @@ function delivDiff(a,b){
   for(const p of bw){if(p.o)continue;const o=aw.find(x=>!x.used&&x.t===p.w.t);if(o){o.used=true;p.o=o}}
   for(const {w,o} of bw){
     const old=o?o.d:'',d=w.d||'';if(d===old)continue;
-    if(d)out.push({line:'納品日（'+w.t+'）：'+(old?F(old):'なし')+' → '+F(d),text:head1(old?'納品日の変更':'納品日',B)+'\n納品日 : '+F(d)+(old?'\n変更前 : '+F(old):'')+'\n・'+kName(w.t)+(old?whoCh:who)});
+    if(d)out.push({line:'納品日（'+w.t+'）：'+(old?F(old):'なし')+' → '+F(d),text:head1(old?'納品日の変更':'納品日',B)+'\n納品日 : '+F(d)+(old?'\n前回 : '+F(old):'')+'\n・'+kName(w.t)+(old?whoCh:who)});
     else out.push(cancel(w.t,old))}
   for(const o of aw)if(!o.used&&o.d)out.push(cancel(o.t,o.d));
   return out}
