@@ -13,6 +13,8 @@
 /* アプリより先に動く：claude.use('db') の代わりを用意する（ログインが済むと中身が届く） */
 (function(){let ok;const ready=new Promise(r=>{ok=r});window.__gkResolveDb=ok;
 window.claude={use:n=>n==='db'?ready:Promise.resolve(null)};})();
+/* ログインの部品（module）が読めなくても、10秒で止まって見えないように知らせる（12-11 UI確認） */
+setTimeout(function(){if(window.__gkAuthKnown)return;var m=document.getElementById('gkMsg');if(m){m.textContent='読み込めません。電波を確かめて、開き直してください。';m.className='err'}},10000);
 /* 使い方の動画（toolsguide-videogaikou-guide で作る。作り直したら目次もここを直す） */
 window.__GK_GUIDE={src:"howto/guide.mp4?v=5",chapters:[{"no":1,"title":"はじめに","start":0},{"no":2,"title":"カレンダーの見方","start":59.5},{"no":3,"title":"予定を入れる","start":97.5},{"no":4,"title":"予定を見る・直す","start":157.4},{"no":5,"title":"予定を消す","start":188.5},{"no":6,"title":"予定リストと送る文","start":209.8},{"no":7,"title":"物件トークへの知らせ","start":223.4},{"no":8,"title":"会社の外の人の利用申請","start":253.1}]};
 </script>
@@ -50,7 +52,7 @@ input[type=date]::-webkit-date-and-time-value{text-align:left}
 .inline .field{min-width:0!important}
 button{cursor:pointer}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.shell{max-width:760px;margin:0 auto;padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.shell{max-width:760px;margin:0 auto;padding-top:env(safe-area-inset-top,0px);padding-bottom:calc(84px + env(safe-area-inset-bottom,0px))}
 
 /* 見出し */
 .top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--surface);border-bottom:1px solid var(--line);padding-left:max(12px,env(safe-area-inset-left,0px));padding-right:max(12px,env(safe-area-inset-right,0px));padding-block:8px;display:flex;flex-direction:column;gap:6px}
@@ -216,7 +218,8 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0;min-width:0;overflow-wrap:any
 .quick button{min-height:44px;padding:0 12px;border-radius:10px}
 .two{gap:8px}
 .err:empty{display:none}
-.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);pointer-events:none;text-align:center;z-index:60;background:#8e44ad;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:.9rem;line-height:1.5}
+.toast{position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom,0px) + 150px);pointer-events:none;text-align:center;z-index:60;background:#8e44ad;color:#fff;padding:10px 14px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.25);font-size:.9rem;line-height:1.5;word-break:auto-phrase}
+.toast.bad{background:var(--danger)}
 .pane input:not([type=checkbox]):not([type=radio]),.pane select{height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);padding:0 12px;box-sizing:border-box;min-width:0}
 .pane .li{align-items:center}
 .two:has(> [hidden]){grid-template-columns:1fr}
@@ -247,6 +250,8 @@ dl.info dt{color:var(--muted)} dl.info dd{margin:0;min-width:0;overflow-wrap:any
 .sheet:has(.fsave){padding-bottom:0!important}
 .sheet .btns.fsave{position:sticky;bottom:0;z-index:3;background:var(--bg);margin:0 calc(-1 * max(16px,env(safe-area-inset-right,0px))) 0 calc(-1 * max(16px,env(safe-area-inset-left,0px)));padding:10px max(16px,env(safe-area-inset-right,0px)) calc(12px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));border-top:1px solid var(--line)}
 .sheet .btns.fsave .btn{flex:1}
+#fSite[readonly]{background:transparent;border-color:transparent;box-shadow:none;outline:none}
+.sheet .btns.fsave{flex-wrap:wrap}.sheet .btns.fsave .err{flex:1 0 100%;margin:0;word-break:auto-phrase}
 .wrow .wdate{grid-column:2 / 4;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center}
 .wrow .wdate > span{grid-column:1 / -1;font-size:.8rem;color:var(--muted)}
 .wrow .wdate > input{grid-column:1 / 2}
@@ -417,7 +422,7 @@ function lab(k){k=LMAP[k]||k;return S.settings.labels.find(l=>l.k===k)||{k:k,nam
 const isN=k=>k==='nouhin'||k==='nouhin_yotei';
 const isFuka=k=>k==='fuka';
 function nextStep(k){return null;for(const g of Object.values(GROUPS)){const i=g.indexOf(k==='sekou'?'kibou':k);if(i>=0&&i<g.length-1)return g[i+1]}return null}
-function me(){try{return localStorage.getItem('koutei-me')||''}catch(e){return ''}}
+function me(){if(window.__GK_LINK)return window.__GK_LINK.name;try{return localStorage.getItem('koutei-me')||''}catch(e){return ''}}
 function setMe(v){try{localStorage.setItem('koutei-me',v)}catch(e){}}
 function byLabel(name){return S.settings.vendors.includes(name)?name+'（業者さん）':name}
 function showStatus(t){const el=document.getElementById('status');el.textContent=t||'';el.hidden=!t}
@@ -437,10 +442,17 @@ function stripSama(s){return String(s||'').trim().replace(/(様邸|様)$/,'').tr
 function dispTitle(ev){if(isFuka(ev.label))return '×他物件'+(ev.title&&!['×他物件','他物件施工分','入れない日','自社施工分'].includes(ev.title)?' '+ev.title:'');return (ev.kari?'(仮)':'')+(ev.site?ev.site+' ':'')+abbrTitle(ev)}
 
 /* ===== 保存先（共有。使えないときはこの画面の中だけ） ===== */
-async function saveEvent(ev){ev=clone(ev);S.events.set(ev.id,ev);render();if(S.db){try{await S.db.collection('events').doc(ev.id).set(ev)}catch(e){showStatus('保存できませんでした：'+(e&&e.message||e.code||'不明')+'。もう一度お試しください。')}}}
-async function removeEvent(id){S.events.delete(id);render();if(S.db){try{await S.db.collection('events').doc(id).delete()}catch(e){showStatus('削除できませんでした。もう一度お試しください。')}}}
-async function addNotice(n){if(/^【×他物件/.test(String(n.text||'')))return;n=Object.assign({id:newId('n'),at:new Date().toISOString(),status:'送信待ち'},n);S.notices.unshift(n);S.notices=S.notices.slice(0,150);render();if(S.db){try{await S.db.collection('notices').doc(n.id).set(n)}catch(e){showStatus('送る文を記録できませんでした。')}}}
-async function saveSettings(){render();if(S.db){try{await S.db.doc('settings/main').set(clone(S.settings))}catch(e){showStatus('設定を保存できませんでした。')}}}
+/* 電波の無い間・まだ最新を読めていない間は保存しない（会社版のつなぎ役が __gkCanSave を渡す。12-11） */
+function canSave(){return !S.db||typeof window.__gkCanSave!=='function'||window.__gkCanSave()}
+/* 保存に失敗した帯は、次に保存できたら消す（できたのに失敗の文が残らないように） */
+function saveOk(kind){S.saveErr='';if(S.saveFail===kind||S.saveFail==='電波'){S.saveFail='';showStatus('');const t=document.getElementById('toast');if(t&&t.classList.contains('bad'))t.hidden=true}return true}
+function linkRoom(){return !!(window.__GK_LINK&&window.__GK_LINK.room)}
+function offlineWarn(){S.saveFail='電波';showStatus('保存できませんでした。電波が戻ってから、もう一度保存してください。');toast('保存できませんでした。電波が戻ってから、もう一度保存してください。',true)}
+/* 保存できたら true。できなければ画面の予定を元に戻して false（保存できたように見せない） */
+async function saveEvent(ev){if(!canSave()){offlineWarn();return false}ev=clone(ev);const prev=S.events.get(ev.id);S.events.set(ev.id,ev);render();if(S.db){try{await S.db.collection('events').doc(ev.id).set(ev)}catch(e){if(prev)S.events.set(ev.id,prev);else S.events.delete(ev.id);render();S.saveFail='予定';S.saveErr=e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':'';if(e&&e.code==='gk/offline')offlineWarn();else if(S.saveErr){showStatus(S.saveErr);toast(S.saveErr,true)}else{showStatus('保存できませんでした：'+(e&&e.message||e.code||'不明')+'。もう一度お試しください。');toast('保存できませんでした。もう一度お試しください。',true)}return false}}return saveOk('予定')}
+async function removeEvent(id){if(!canSave()){offlineWarn();return false}const prev=S.events.get(id);S.events.delete(id);render();if(S.db){try{await S.db.collection('events').doc(id).delete()}catch(e){if(prev)S.events.set(id,prev);render();if(e&&e.code==='gk/offline')offlineWarn();else{const t='削除できませんでした。'+(e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':'もう一度お試しください。');S.saveFail='予定';showStatus(t);toast(t,true)}return false}}return saveOk('予定')}
+async function addNotice(n){if(/^【×他物件/.test(String(n.text||'')))return;if(!canSave())return;n=Object.assign({id:newId('n'),at:new Date().toISOString(),status:'送信待ち'},n);S.notices.unshift(n);S.notices=S.notices.slice(0,150);render();if(S.db){try{await S.db.collection('notices').doc(n.id).set(n)}catch(e){showStatus('送る文を記録できませんでした。')}}}
+async function saveSettings(){render();if(S.db){try{await S.db.doc('settings/main').set(clone(S.settings))}catch(e){S.saveFail='設定';showStatus('設定を保存できませんでした。'+(e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':''));return false}}return saveOk('設定')}
 function mergeSettings(d){
   const base=clone(DEFAULT_SETTINGS);if(!d)return base;
   const out=Object.assign(base,clone(d));
@@ -456,7 +468,7 @@ async function connect(){
   S.db=db;let got=0;const timer=setTimeout(()=>{if(got<3)showStatus('予定を読み込めていません。電波を確かめてください。')},10000);
   const done=()=>{got++;if(got>=3){clearTimeout(timer);showStatus('')}S.loaded=true;render()};
   let f1=false,f2=false,f3=false;
-  db.collection('events').onSnapshot(snap=>{S.events=new Map(snap.docs.map(d=>{const x=Object.assign({id:d.id},d.data());const OT={'午前（一日）':'午前から（一日）','午前（半日）':'午前から（半日）','午後':'午後から'};if(OT[x.time])x.time=OT[x.time];normEv(x);return [d.id,x]}));if(!snap.metadata.fromCache&&!f1){f1=true;done()}else render()},e=>{showStatus('予定を読み込めませんでした（'+(e.code||'エラー')+'）。')});
+  db.collection('events').onSnapshot(snap=>{S.events=new Map(snap.docs.map(d=>{const x=Object.assign({id:d.id},d.data());const OT={'午前（一日）':'午前から（一日）','午前（半日）':'午前から（半日）','午後':'午後から'};if(OT[x.time])x.time=OT[x.time];normEv(x);return [d.id,x]}));if(!snap.metadata.fromCache&&!f1){f1=true;done()}else{if(snap.docs.length)S.loaded=true;render()}},e=>{showStatus('予定を読み込めませんでした（'+(e.code||'エラー')+'）。')});
   db.collection('notices').orderBy('at','desc').limit(150).onSnapshot(snap=>{S.notices=snap.docs.map(d=>Object.assign({id:d.id},d.data()));if(!snap.metadata.fromCache&&!f2){f2=true;done()}else render()},e=>{});
   db.doc('settings/main').onSnapshot(snap=>{S.settings=mergeSettings(snap.exists?snap.data():null);if(!snap.metadata.fromCache&&!f3){f3=true;done()}else render()},e=>{});
 }
@@ -529,7 +541,7 @@ function plannedNotices(ev){
 /* ===== 確かめごと（×他物件の日だけ。定休日の考え方は無し） ===== */
 function datesOf(s,e){const out=[];let k=s;let guard=0;while(k<=e&&guard<400){out.push(k);k=addD(k,1);guard++}return out}
 function fkOver(ev){const ds=datesOf(ev.s,ev.e||ev.s);const out=new Set();for(const x of S.events.values()){if(x.id===ev.id||!isFuka(x.label))continue;ds.forEach(k=>{if(k>=x.s&&k<=(x.e||x.s))out.add(k)})}return [...out].sort()}
-function toast(msg){let el=document.getElementById('toast');if(!el){el=h('div',{id:'toast',class:'toast',role:'status','aria-live':'polite'});document.body.append(el)}el.textContent=msg;el.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{el.hidden=true},4500)}
+function toast(msg,bad){let el=document.getElementById('toast');if(!el){el=h('div',{id:'toast',class:'toast',role:'status','aria-live':'polite'});document.body.append(el)}el.classList.toggle('bad',!!bad);el.textContent=msg;el.hidden=false;clearTimeout(toast._t);toast._t=setTimeout(()=>{el.hidden=true},4500)}
 function yobiToast(ev){if(ev.label!=='yobi')return;const o=fkOver(ev);if(o.length)toast('予備日が×他物件の日に重なっています：'+o.map(F).join('、'))}
 function checkWarnings(ev){
   const w=[];if(isFuka(ev.label)||ev.label==='jisha'||ev.label==='yobi')return w;
@@ -550,6 +562,7 @@ function renderChips(){
   ['すべて',...gens].forEach(n=>gb.append(h('button',{type:'button',class:'chip','aria-pressed':String(S.gen===n),onclick:()=>{S.gen=n;S.site='すべて';render()}},n==='すべて'?'元請すべて':n)));
   const box=document.getElementById('siteChips');box.replaceChildren();
   const all=siteNames(S.gen);if(S.site!=='すべて'&&!all.includes(S.site)){const m=all.find(n=>siteKey(n)===siteKey(S.site));if(m)S.site=m}
+  if(linkRoom()){box.hidden=false;box.append(h('div',{class:'sitebar',style:{fontWeight:'700'}},window.__GK_LINK.site));return}
   const next={};for(const ev of S.events.values()){if(!ev.site||isFuka(ev.label))continue;const e=ev.e||ev.s;if(e>=TODAY&&(!next[ev.site]||ev.s<next[ev.site]))next[ev.site]=ev.s<TODAY?TODAY:ev.s}
   const byNext=(a,b)=>next[a]<next[b]?-1:next[a]>next[b]?1:a.localeCompare(b,'ja');
   let names=S.showOld?all.filter(n=>next[n]).sort(byNext).concat(all.filter(n=>!next[n]).sort((a,b)=>a.localeCompare(b,'ja'))):all.filter(n=>next[n]).sort((a,b)=>next[a]<next[b]?-1:next[a]>next[b]?1:a.localeCompare(b,'ja'));
@@ -618,7 +631,7 @@ function monthView(){
 }
 function fitBars(){document.querySelectorAll('.bar[data-short]').forEach(b=>{if(b.scrollWidth<=b.clientWidth+1)return;b.textContent=b.dataset.short;if(b.scrollWidth<=b.clientWidth+1)return;const sp=document.createElement('span');sp.textContent=b.dataset.short;sp.style.display='inline-block';sp.style.transformOrigin='left center';b.textContent='';b.append(sp);b.style.textOverflow='clip';let k=(b.clientWidth-2)/(sp.offsetWidth||1);/* 0.5倍でも入らないときは名前の途中を…にして「様邸」を必ず残す（12-11 UI確認の差し戻し） */const m=String(b.dataset.short).match(/^(.*?)(.)(様邸.*)$/);if(k<.5&&m){let nm=m[1]+m[2];while(k<.5&&nm.length>1){nm=nm.slice(0,-1);sp.textContent=nm+'…'+m[3];k=(b.clientWidth-2)/(sp.offsetWidth||1)}}if(k<1)sp.style.transform='scaleX('+Math.max(.5,k).toFixed(3)+')'})}
 function shortSite(s){return String(s||'').replace(/様邸$|様$/,'')}
-function emptyBox(){return h('div',{class:'empty'},h('span',null,'まだ予定がありません。右下の「＋」から、物件・工事内容・日にちを入れると、ここに帯で並びます。'),h('button',{type:'button',class:'btn',onclick:addSamples},'見本の予定を入れて試す（設定からまとめて消せます）'))}
+function emptyBox(){return h('div',{class:'empty'},h('span',null,'まだ予定がありません。右下の「＋」から、物件・工事内容・日にちを入れると、ここに帯で並びます。'),window.__GK_LINK?null:h('button',{type:'button',class:'btn',onclick:addSamples},'見本の予定を入れて試す（設定からまとめて消せます）'))}
 
 function eventRow(ev,mark){
   const L=lab(ev.label);
@@ -640,7 +653,7 @@ function listView(){
 }
 function newsView(){
   const pane=h('div',{class:'pane'});
-  pane.append(h('p',{class:'note'},window.__GK_ROOMS?'予定を入れたり変えたりするたびに、物件トークへ送る文がここに出ます。アーキリマインドがすぐ「⚠️〇〇様邸」の部屋へ送ります（送ると「送信済み」になります）。':'予定を入れたり変えたりするたびに、物件トークへ送る文がここにたまります。LINE WORKSとのつなぎ込みはまだなので、いまは「送信待ち」のままです。文はそのまま写して使えます。'));
+  pane.append(h('p',{class:'note'},window.__GK_LINK&&window.__GK_LINK.trial?'予定を入れたり変えたりするたびに、物件トークへ送る文がここに出ます。試し版なので、実際には送りません。':window.__GK_ROOMS?'予定を入れたり変えたりするたびに、物件トークへ送る文がここに出ます。アーキリマインドがすぐ「⚠️〇〇様邸」の部屋へ送ります（送ると「送信済み」になります）。':'予定を入れたり変えたりするたびに、物件トークへ送る文がここにたまります。LINE WORKSとのつなぎ込みはまだなので、いまは「送信待ち」のままです。文はそのまま写して使えます。'));
   const list=S.notices.filter(n=>(S.site==='すべて'||n.site===S.site)&&(S.gen==='すべて'||!n.gen||n.gen===S.gen));
   if(!list.length)pane.append(h('div',{class:'empty'},'まだありません。予定を入れると、ここに送る文が出ます。'));
   for(const n of list){
@@ -655,12 +668,22 @@ function newsView(){
 }
 
 /* ===== 設定 ===== */
+/* 専用リンク版だけ：だれのリンクか・待ち受けへの置き方・記録への入口（12-12） */
+function linkCard(L){const ua=navigator.userAgent,ios=/iPhone|iPad/.test(ua),and=/Android/.test(ua),inapp=ios&&!/Safari\//.test(ua)&&!L.standalone;
+  const steps=L.standalone||!(ios||and)?null:h('ol',{class:'note',style:{margin:'0',paddingLeft:'1.4em'}},(ios?[inapp?'下の「Safari で開く」を押す':'Safari で、この画面を開いておく','共有のマーク（四角から上向きの矢印）を押す','「ホーム画面に追加」→「追加」を押す']:['この画面を Chrome で開く','右上の「︙」を押す','「ホーム画面に追加」を押す']).map(t=>h('li',null,t)));
+  const line=t=>h('span',{style:{display:'block'}},t);
+  return h('div',{class:'card'},h('h3',null,L.room?L.site+'の予定':L.name+'さん専用のリンク'),
+    L.room?h('p',{class:'note'},line('この端末は「'+L.name+'」として記録されます。'),line('開いた日時と、入れた・直した・消した内容が残ります。')):h('p',{class:'note'},line('開いた日時と、入れた・直した・消した内容が、'+L.name+'さんの名前で記録されます。'),line('ほかの人に渡さないでください。')),
+    steps?h('h3',null,'待ち受けに置くには'):null,steps,
+    inapp||L.owner?h('div',{class:'btns'},inapp?h('button',{type:'button',class:'btn main',onclick:()=>{location.href='x-safari-'+location.href}},'Safari で開く'):null,L.owner?h('button',{type:'button',class:'btn',onclick:()=>{location.href='log'}},'触った記録を見る'):null):null)}
 function settingsView(){
   const st=clone(S.settings);const pane=h('div',{class:'pane'});
   const msg=h('span',{class:'ok'});
   const meSel=whoSelect('meSel',st);
   meSel.onchange=()=>{setMe(meSel.value);msg.textContent='この端末の「あなた」を '+(meSel.value||'未設定')+' にしました'};
-  pane.append(h('div',{class:'card'},h('h3',null,'あなたはだれですか（この端末だけ）'),h('label',{class:'field'},h('span',null,'選ばなくても使えます。選ぶと、知らせに「変えた人」として載ります'),meSel),msg));
+  if(window.__GK_LINK)pane.append(linkCard(window.__GK_LINK));
+  if(window.__GK_LINK&&window.__GK_LINK.room)return pane; // 物件トークのボタンから開いた人には設定を出さない
+  if(!window.__GK_LINK)pane.append(h('div',{class:'card'},h('h3',null,'あなたはだれですか（この端末だけ）'),h('label',{class:'field'},h('span',null,'選ばなくても使えます。選ぶと、知らせに「変えた人」として載ります'),meSel),msg));
 
   // 物件
   const siteBox=h('div',{class:'list-edit'});
@@ -677,7 +700,7 @@ function settingsView(){
   function strList(title,key,ph,note){const box=h('div',{class:'list-edit'});
     function draw(){box.replaceChildren();st[key].forEach((v,i)=>{const inp=h('input',{value:v,'aria-label':title,placeholder:ph});inp.oninput=()=>st[key][i]=inp.value;box.append(h('div',{class:'li'},inp,h('button',{type:'button',class:'btn',onclick:()=>{st[key].splice(i,1);draw()}},'外す')))});box.append(h('button',{type:'button',class:'btn',onclick:()=>{st[key].push('');draw()}},'＋足す'))}
     draw();return h('div',{class:'card'},h('h3',null,title),note?h('p',{class:'note'},note):null,box)}
-  pane.append(strList('エクステリア業者','vendors','業者名','上の「あなたはだれですか」で選べる名前です。'));
+  pane.append(strList('エクステリア業者','vendors','業者名',window.__GK_LINK?null:'上の「あなたはだれですか」で選べる名前です。'));
   pane.append(strList('社内メンバー','members','名前'));
 
   const labBox=h('div',{class:'list-edit'});
@@ -692,11 +715,11 @@ function settingsView(){
     st.sites=st.sites.filter(s=>stripSama(s.name)).map(s=>({name:stripSama(s.name)+'様邸',gen:s.gen||'',tanto:s.tanto||'',room:(s.room||'').trim(),roomId:s.roomId||'',roomTitle:s.roomTitle||''}));
     ['gens','vendors','members','koushu'].forEach(k=>st[k]=st[k].map(v=>v.trim()).filter(Boolean));
     st.labels.forEach(l=>{l.name=l.name.trim()||'無題'});st.holidays=[];
-    S.settings=st;await saveSettings();saveMsg.textContent='設定を保存しました'}},'設定を保存'),saveMsg));
+    S.settings=st;if(await saveSettings())toast('設定を保存しました')}},'設定を保存'),saveMsg));
 
   if(window.__gkLogout)pane.append(h('div',{class:'card'},h('h3',null,'ログイン中'),h('p',{class:'note'},window.__gkUser||''),h('button',{type:'button',class:'btn',onclick:()=>window.__gkLogout()},'ログアウト')));
   const samples=[...S.events.values()].filter(e=>e.sample);
-  pane.append(h('div',{class:'card'},h('h3',null,'見本の予定'),h('p',{class:'note'},'いま '+samples.length+' 件あります。'),h('div',{class:'btns'},
+  if(!window.__GK_LINK)pane.append(h('div',{class:'card'},h('h3',null,'見本の予定'),h('p',{class:'note'},'いま '+samples.length+' 件あります。'),h('div',{class:'btns'},
     h('button',{type:'button',class:'btn',onclick:addSamples},'見本を入れる'),
     samples.length?h('button',{type:'button',class:'btn danger',onclick:async()=>{for(const e of samples)await removeEvent(e.id);for(const n of S.notices.filter(n=>n.sample)){S.notices=S.notices.filter(x=>x.id!==n.id);if(S.db)try{await S.db.collection('notices').doc(n.id).delete()}catch(e){}}render()}},'見本を全部消す'):null)));
   return pane;
@@ -712,7 +735,7 @@ function openGuide(){const G=window.__GK_GUIDE;if(!G||!G.src)return;const v=h('v
   const list=h('div',{class:'glist'},...(G.chapters||[]).map(c=>h('button',{type:'button',class:'gch',onclick:()=>{try{v.scrollIntoView({block:'start',behavior:'smooth'});v.currentTime=Number(c.start)||0;v.play()}catch(e){}}},h('span',{class:'gno'},String(c.no)),h('span',{class:'gtt'},c.title),h('span',{class:'gtm'},fmt(Number(c.start)||0)))));
   openSheet(head('使い方の動画'),h('p',{class:'ghint'},'見たい章を押すと、そこから流れます。'),v,list)}
 document.addEventListener('keydown',e=>{if(e.key==='Escape')closeSheet()});
-function delBtn(ev,sureText,cls){return h('button',{type:'button',class:'btn danger'+(cls?' '+cls:''),onclick:e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent=sureText;return}b.disabled=true;deleteEvent(ev)}},'削除')}
+function delBtn(ev,sureText,cls){return h('button',{type:'button',class:'btn danger'+(cls?' '+cls:''),onclick:e=>{const b=e.currentTarget;if(!b.classList.contains('sure')){b.classList.add('sure');b.textContent=sureText;return}b.disabled=true;deleteEvent(ev).then(ok=>{if(ok===false){b.disabled=false;b.classList.remove('sure');b.textContent='削除'}})}},'削除')}
 function head(title,...btns){return h('div',{class:'sheet-head'},h('h2',null,title),...btns,h('button',{type:'button',class:'icon-btn','aria-label':'閉じる',onclick:closeSheet},'×'))}
 
 function openDay(k){
@@ -738,6 +761,7 @@ function openDetail(id){
     nd&&ev.place?h('dt',null,'置き場所'):null,nd&&ev.place?h('dd',null,ev.place):null,
     ev.memo?h('dt',null,'メモ'):null,ev.memo?h('dd',null,ev.memo):null,
     fk?null:h('dt',null,'トーク'),fk?null:h('dd',null,ev.label==='yobi'?[h('div',null,'知らせない'),h('div',{class:'dsub'},'予備日は送りません')]:ev.notify===false?'知らせない':[h('div',null,'知らせる'),h('div',{class:'dsub'+(window.__GK_ROOMS&&!siteRoom(ev.site)?' warn':'')},window.__GK_ROOMS?(siteRoom(ev.site)?siteRoom(ev.site).title+' へ':'送る部屋が決まっていません（編集で物件を候補から選んでください）'):siteOf(ev)+'のトークへ')]));
+  if(fk&&linkRoom()){openSheet(head('×他物件'),h('div',{class:'fcard'},info));return} // 物件トークの人は日にちを見るだけ
   const err=h('p',{class:'err'});
   const warns=checkWarnings(ev);
   const parts=[];
@@ -760,7 +784,7 @@ function openDetail(id){
   const cpRow=(h('div',{class:'inline'},h('label',{class:'field'},h('span',{class:'clab'},'別の日にコピー（はじめの日）'),cpDate),h('button',{type:'button',class:'btn',onclick:()=>{if(!isValidDate(cpDate.value)){err.textContent='コピー先の日にちを選んでください。';return}{const len=DN(ev.e||ev.s)-DN(ev.s);const w=checkWarnings(Object.assign(clone(ev),{id:'_cp',s:cpDate.value,e:addD(cpDate.value,len)}));if(w.length&&cpArm!==cpDate.value){cpArm=cpDate.value;err.textContent=w.join('、')+'　このままコピーする場合は、もう一度「コピーする」を押してください。';return}}copyTo(ev,cpDate.value)}},'コピーする')));
   const delRow=(h('div',{class:'btns dzone'},delBtn(ev,'もう一度押すと削除（元に戻せません）')));
   const pn=plannedNotices(ev);
-  const plan=pn.length?h('div',{class:'fcard dsec'},h('h3',null,'この先に送る知らせ'),h('p',{class:'dnote'},window.__GK_ROOMS?[h('span',{style:{display:'block'}},'この日の朝8時に、物件トークへ送ります'),h('span',{style:{display:'block'}},'（8時を過ぎて入れた分はすぐ送ります）')]:[h('span',{style:{display:'block'}},'LINE WORKS とつないだあと、'),h('span',{style:{display:'block'}},'この日に物件トークへ送ります')]),pn.map(([w,t])=>h('div',{class:'notice'},h('div',{class:'meta'},h('span',null,w)),h('pre',null,t)))):null;
+  const plan=pn.length?h('div',{class:'fcard dsec'},h('h3',null,'この先に送る知らせ'),h('p',{class:'dnote'},window.__GK_LINK&&window.__GK_LINK.trial?'試し版なので、実際には送りません。':window.__GK_ROOMS?[h('span',{style:{display:'block'}},'この日の朝8時に、物件トークへ送ります'),h('span',{style:{display:'block'}},'（8時を過ぎて入れた分はすぐ送ります）')]:[h('span',{style:{display:'block'}},'LINE WORKS とつないだあと、'),h('span',{style:{display:'block'}},'この日に物件トークへ送ります')]),pn.map(([w,t])=>h('div',{class:'notice'},h('div',{class:'meta'},h('span',null,w)),h('pre',null,t)))):null;
   const hist=h('div',{class:'fcard dsec'},h('h3',null,'変更の記録'),h('div',{class:'hist dhist'},(ev.history||[]).slice().reverse().map(x=>h('div',{class:'hrow'},h('span',{class:'ht'},x.at),h('span',null,String(x.text||'').split('／').map((s,i)=>h('div',null,(i===0&&x.by?x.by+'　':'')+s)))))));
   const cIn=h('input',{id:'cIn',placeholder:'コメントを書く','aria-label':'コメント'});
   const cmts=h('div',{class:'fcard dsec'},h('h3',null,'コメント'),(ev.comments||[]).map(c=>h('div',{class:'cmt'},h('small',null,(c.by?c.by+'　':'')+c.at),c.text)),
@@ -781,18 +805,18 @@ function openForm(orig,dayKey,presetLabel){
   if(ev.label==='sekou')ev.label='kibou';
   const genSel=h('select',{id:'fGen'},h('option',{value:''},'選んでください'),st.gens.map(n=>h('option',{value:n,selected:ev.gen===n},n)));
   // 物件は自由に打ち込む（前に入れた名前は候補に出る）
-  const siteSel=h('input',{id:'fSite',value:stripSama(ev.site),list:roomsList().length?null:'siteList',placeholder:'例：山田',autocomplete:'off'});
+  const siteSel=h('input',{id:'fSite',readonly:linkRoom(),value:stripSama(linkRoom()?window.__GK_LINK.site:ev.site),list:roomsList().length?null:'siteList',placeholder:'例：山田',autocomplete:'off'});
   const sug=h('div',{class:'rsug',hidden:true});const roomNote=h('div',{class:'rnote'});let pick=null;
   const findRoom=name=>{if(!name)return null;if(pick&&normRoom(roomName(pick.title))===normRoom(name))return pick;const sr=siteRoom(name+'様邸');if(sr)return sr;return roomsList().find(x=>normRoom(roomName(x.title))===normRoom(name))||null};
   const drawNote=()=>{if(!roomsList().length){roomNote.textContent='';return}const name=stripSama(siteSel.value);if(!name){roomNote.textContent='';return}const rr=findRoom(name);const q0=normRoom(siteSel.value),nh=q0?roomsList().filter(x=>normRoom(x.title).includes(q0)).length:0;roomNote.textContent=rr?'送る部屋：'+rr.title:(nh?'送る部屋が決まっていません。候補から部屋を選ぶと決まります':'一覧に部屋がありません。登録はでき、あとで部屋を選べます');roomNote.className='rnote'+(rr?'':' warn')};
-  const drawSug=()=>{const q=normRoom(siteSel.value);const list=roomsList();if(!q||!list.length){sug.hidden=true;return}const hits=list.filter(x=>normRoom(x.title).includes(q)).slice(0,5);
+  const drawSug=()=>{if(linkRoom()){sug.hidden=true;return}const q=normRoom(siteSel.value);const list=roomsList();if(!q||!list.length){sug.hidden=true;return}const hits=list.filter(x=>normRoom(x.title).includes(q)).slice(0,5);
     sug.replaceChildren(...hits.map(x=>h('button',{type:'button',class:'rsug-i',onmousedown:e=>e.preventDefault(),onclick:()=>{pick=x;siteSel.value=roomName(x.title);sug.hidden=true;drawNote()}},x.title)));sug.hidden=!hits.length;drawNote()};
   siteSel.addEventListener('input',()=>{pick=null;drawSug()});siteSel.addEventListener('focus',()=>drawSug());siteSel.addEventListener('blur',()=>setTimeout(()=>{if(document.activeElement!==siteSel){sug.hidden=true;drawNote()}},350));
   const siteNew=h('datalist',{id:'siteList'},[...new Set(siteNames('すべて').map(stripSama))].filter(Boolean).map(n=>h('option',{value:n})));
   const kari=h('input',{type:'checkbox',id:'fKari',checked:!!ev.kari});
   let label=lab(ev.label).k;
   const labs=h('div',{class:'labgroup'});
-  const BASE_LABS=["kibou","yobi","fuka"];const groupsDef=[["種類",BASE_LABS.includes(label)?BASE_LABS:BASE_LABS.concat([label])]];
+  const BASE_LABS=linkRoom()?["kibou","yobi"]:["kibou","yobi","fuka"];const groupsDef=[["種類",BASE_LABS.includes(label)?BASE_LABS:BASE_LABS.concat([label])]];
   const drawLabs=()=>{labs.replaceChildren(...groupsDef.map(([t,ks])=>h('div',null,t&&t!=='種類'?h('small',null,t):null,h('div',{class:'labels'},ks.map(k=>{const l=lab(k);const on=label===k;return h('button',{type:'button',class:'lab',style:on?{background:l.c,borderColor:l.c,color:'#fff'}:{background:'var(--surface)',borderColor:l.c,color:l.c},'aria-pressed':String(on),onclick:()=>{label=k;drawLabs();toggleN();drawW()}},on?[h('span',{'aria-hidden':'true'},'✓ '),l.name]:l.name)})))))};drawLabs();
   const title=h('input',{id:'fTitle',value:(isFuka(ev.label)&&['×他物件','他物件施工分','入れない日','自社施工分'].includes(ev.title))?'':ev.title,placeholder:'下で選ぶか、自由に入力'});
   // 工事内容：大項目→中項目→小項目で選ぶと、欄に足される（自由入力も可）
@@ -830,7 +854,7 @@ function openForm(orig,dayKey,presetLabel){
   const notify=h('input',{type:'checkbox',id:'fNotify',checked:ev.notify!==false});
   const whoSel=whoSelect('fWho',st);
   const err=h('p',{class:'err',role:'alert'});const warnP=h('p',{class:'warnbox',hidden:true});
-  const siteWrap=h('div',{class:'fhero'},h('label',{class:'clab sub',for:'fSite'},'物件'),h('div',{class:'sitebox hero'},siteSel,h('span',{class:'sama'},'様邸')),sug,roomNote,siteNew);drawNote();const genWrap=h('label',{class:'field'},h('span',null,'元請'),genSel);
+  const siteWrap=h('div',{class:'fhero'},h('label',{class:'clab sub',for:'fSite'},'物件'),linkRoom()?h('div',{style:{fontSize:'21px',fontWeight:'700',padding:'8px 0'}},window.__GK_LINK.site):h('div',{class:'sitebox hero'},siteSel,h('span',{class:'sama'},'様邸')),sug,roomNote,siteNew);drawNote();const genWrap=h('label',{class:'field'},h('span',null,'元請'),genSel);
   const kariWrap=h('label',{class:'check'},kari,'仮の予定（題名に「(仮)」が付き、帯が薄くなる）');const notifyWrap=h('label',{class:'crow sw'},h('span',{class:'clab'},'物件トークへ知らせる'),notify);
   const titleWrap=h('div',{class:'crow col'},h('span',{class:'clab'},'工事内容'),title,listBox);const timeWrap=h('label',{class:'crow'},h('span',{class:'clab'},'時間'),time);
   let initT=true;let prevFk=isFuka(label),hito=prevFk?title.value:'';
@@ -854,15 +878,15 @@ function openForm(orig,dayKey,presetLabel){
     const w=checkWarnings(next);
     if(w.length&&!armed){warnP.textContent=w.join('\n')+'\nこのまま入れる場合は、もう一度ボタンを押してください。';warnP.hidden=false;armed=true;save.textContent='注意を確かめた上で入れる';return}
     if(!fk){let e0=S.settings.sites.find(x=>x.name===site),ch=false;if(!e0){e0={name:site,gen:'',tanto:'',room:''};S.settings.sites.push(e0);ch=true}
-      const rr=findRoom(stripSama(site));if(rr&&rr.channelId&&e0.roomId!==rr.channelId){e0.roomId=rr.channelId;e0.roomTitle=rr.title;ch=true}if(ch)await saveSettings()}
+      const rr=findRoom(stripSama(site));if(rr&&rr.channelId&&e0.roomId!==rr.channelId){e0.roomId=rr.channelId;e0.roomTitle=rr.title;ch=true}if(ch&&!linkRoom())await saveSettings()}
     const noticeBase={site:next.site,gen:next.gen,evId:next.id,by:byLabel(me()),sample:!!next.sample};
-    if(!orig){next.createdAt=next.updatedAt;next.createdBy=me();pushHist(next,'登録');await saveEvent(next);
+    if(!orig){next.createdAt=next.updatedAt;next.createdBy=me();pushHist(next,'登録');if(!await saveEvent(next)){err.textContent=S.saveErr||'保存できませんでした。電波などを確かめて、もう一度保存してください。';return}
       if(next.notify&&!quiet(next))await addNotice(Object.assign({type:'登録',text:createText(next)+whoIn()},noticeBase));if(next.notify&&!quiet(next))for(const x of delivDiff(null,next))await addNotice(Object.assign({type:'納品日',text:x.text},noticeBase));
       closeSheet();openDetail(next.id);yobiToast(next);return}
     const lines=diffLines(orig,next);
     const dl=delivDiff(orig,next);
     if(!lines.length&&!dl.length&&(orig.memo||'')===next.memo&&(orig.notify!==false)===next.notify){err.textContent='変わったところがありません。';return}
-    pushHist(next,lines.concat(dl.map(x=>x.line)).join('／')||'メモなどを変更');await saveEvent(next);
+    pushHist(next,lines.concat(dl.map(x=>x.line)).join('／')||'メモなどを変更');if(!await saveEvent(next)){err.textContent=S.saveErr||'保存できませんでした。電波などを確かめて、もう一度保存してください。';return}
     
     // 送らない種類との切り替え、または「知らせない」→「知らせる」は、取りやめ／登録として送る（本人 12-09）
     const fkSw=quiet(orig)!==quiet(next)||(orig.notify===false&&next.notify===true);
@@ -881,20 +905,20 @@ function openForm(orig,dayKey,presetLabel){
     h('div',{class:'fcard'},h('label',{class:'crow col'},h('span',{class:'clab'},'メモ'),memo)),
     h('div',{class:'fcard'},notifyWrap),
     orig?h('div',{class:'btns dzone edel'},delBtn(orig,'もう一度押すと削除（元に戻せません）')):null,
-    warnP,err,h('div',{class:'btns fsave'},save,h('button',{type:'button',class:'btn',onclick:()=>orig?openDetail(orig.id):closeSheet()},'やめる')));
+    warnP,h('div',{class:'btns fsave'},err,save,h('button',{type:'button',class:'btn',onclick:()=>orig?openDetail(orig.id):closeSheet()},'やめる')));
 }
 
 async function promote(ev,nx){
   if(needMe(ev.id))return;
-  const x=clone(ev);const from=lab(x.label).name;x.label=nx;if(nx==='kakutei'||nx==='nouhin')x.kari=false;x.ng=null;x.updatedAt=new Date().toISOString();pushHist(x,from+' → '+lab(nx).name);await saveEvent(x);
+  const x=clone(ev);const from=lab(x.label).name;x.label=nx;if(nx==='kakutei'||nx==='nouhin')x.kari=false;x.ng=null;x.updatedAt=new Date().toISOString();pushHist(x,from+' → '+lab(nx).name);if(!await saveEvent(x))return;
   if(x.notify!==false)await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'変更',text:head1(lab(nx).name,x)+'\n'+span(x)+'　'+x.title+(x.vendor?'\n'+(isN(nx)?'納品元：':'業者：')+x.vendor:'')+(nx==='shitei'?'\n※指定日です。入れない場合は事前に連絡をお願いします':'')+(me()?'\n変えた人：'+byLabel(me()):''),sample:!!x.sample});
   openDetail(x.id);
 }
-async function unKari(ev){if(needMe(ev.id))return;const x=clone(ev);x.kari=false;pushHist(x,'(仮)を外す');await saveEvent(x);
+async function unKari(ev){if(needMe(ev.id))return;const x=clone(ev);x.kari=false;pushHist(x,'(仮)を外す');if(!await saveEvent(x))return;
   if(x.notify!==false)await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'変更',text:head1('予定の変更',x)+'\n'+x.title+'\n仮が外れました（'+span(x)+'）'+(me()?'\n変えた人：'+byLabel(me()):''),sample:!!x.sample});openDetail(x.id)}
 async function reportNg(ev,reason,alt){
   if(needMe(ev.id))return;
-  const x=clone(ev);x.ng={by:byLabel(me()),reason,alt:isValidDate(alt)?alt:'',at:stamp()};pushHist(x,'指定日に入れないと連絡');await saveEvent(x);
+  const x=clone(ev);x.ng={by:byLabel(me()),reason,alt:isValidDate(alt)?alt:'',at:stamp()};pushHist(x,'指定日に入れないと連絡');if(!await saveEvent(x))return;
   await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'入れない連絡',text:head1('指定日に入れません',x)+'\n'+span(x)+'　'+x.title+'\n理由：'+reason+(x.ng.alt?'\n代わりの日：'+F(x.ng.alt):'')+(me()?'\n連絡した人：'+byLabel(me()):''),sample:!!x.sample});
   openDetail(x.id);
 }
@@ -908,17 +932,20 @@ async function rainShift(ev,n){
 }
 async function copyTo(ev,k){
   const x=clone(ev);const len=DN(ev.e||ev.s)-DN(ev.s);x.id=newId('e');if(isN(x.label)){x.label='kibou';x.place=''}x.s=k;x.e=addD(k,len);x.inst='';x.works=(x.works||[]).map(w=>({t:w.t,d:'',id:newId('w')}));x.comments=[];x.history=[];x.ng=null;pushHist(x,'コピーして登録');x.createdAt=x.updatedAt=new Date().toISOString();
-  await saveEvent(x);yobiToast(x);if(x.notify!==false&&!quiet(x))await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'登録',text:createText(x)+whoIn(),sample:!!x.sample});if(x.notify!==false&&!quiet(x))for(const y of delivDiff(null,x))await addNotice({site:x.site,gen:'',evId:x.id,by:byLabel(me()),type:'納品日',text:y.text,sample:!!x.sample});openDetail(x.id);
+  if(!await saveEvent(x))return;yobiToast(x);if(x.notify!==false&&!quiet(x))await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'登録',text:createText(x)+whoIn(),sample:!!x.sample});if(x.notify!==false&&!quiet(x))for(const y of delivDiff(null,x))await addNotice({site:x.site,gen:'',evId:x.id,by:byLabel(me()),type:'納品日',text:y.text,sample:!!x.sample});openDetail(x.id);
 }
 async function deleteEvent(ev0){
   if(!S.events.has(ev0.id)||S.deleting===ev0.id)return; // 続けて押しても1回だけ（取りやめの文を重ねない）
+  if(!canSave()){offlineWarn();return false}
   S.deleting=ev0.id;const ev=S.events.get(ev0.id)||ev0; // 開いた後に別の端末で変わっていても最新の中身で
+  // 消せたときだけ、取りやめの文を作る（消せなかったのに取りやめを送らない 12-12）
+  if(!await removeEvent(ev.id)){S.deleting=null;return false}
   if(ev.notify!==false&&!quiet(ev))await addNotice({site:ev.site,gen:ev.gen,by:byLabel(me()),type:'取りやめ',text:cancelText(ev),sample:!!ev.sample});
-  await removeEvent(ev.id);closeSheet();
+  S.deleting=null;closeSheet();return true;
 }
 async function addComment(ev,text){
   text=String(text||'').trim();if(!text)return;
-  const x=clone(S.events.get(ev.id)||ev);x.comments=(x.comments||[]).concat([{at:stamp(),by:byLabel(me()||'名前なし'),text}]).slice(-50);await saveEvent(x);
+  const x=clone(S.events.get(ev.id)||ev);x.comments=(x.comments||[]).concat([{at:stamp(),by:byLabel(me()||'名前なし'),text}]).slice(-50);if(!await saveEvent(x))return;
   if(x.notify!==false&&!quiet(x))await addNotice({site:x.site,gen:x.gen,evId:x.id,by:byLabel(me()),type:'コメント',text:blk(isFuka(x.label)?'×他物件へのコメント':'コメント',x)+'\n'+byLabel(me()||'名前なし')+'：'+text,sample:!!x.sample});
   openDetail(x.id);
 }
@@ -959,8 +986,8 @@ window.__gkRoomsChanged=()=>{if(!document.getElementById('layer').children.lengt
 <div id="gkGate" class="gk-gate">
   <div class="gk-card">
     <div class="gk-title">エクステリア工程カレンダー</div>
-    <p id="gkMsg">Google アカウントでログインしてください。<br>会社の外の方は、ログインのあと利用の申請をしてください。</p>
-    <button type="button" id="gkLogin" class="gk-btn">Google でログイン</button>
+    <p id="gkMsg">読み込み中…</p>
+    <button type="button" id="gkLogin" class="gk-btn" hidden>Google でログイン</button>
     <div id="gkApply" class="gk-apply" hidden>
       <label class="gk-lab" for="gkName">お名前または業者名（必須）</label>
       <input id="gkName" class="gk-in" maxlength="40" autocomplete="name" placeholder="例：〇〇外構">
@@ -974,7 +1001,7 @@ window.__gkRoomsChanged=()=>{if(!document.getElementById('layer').children.lengt
 .gk-gate[hidden]{display:none!important}
 .gk-card{background:var(--surface,#fff);border:1px solid var(--line,#ddd);border-radius:14px;padding:22px 18px;max-width:360px;width:100%;text-align:center}
 .gk-title{font-weight:700;font-size:1.15rem;margin-bottom:8px}
-#gkMsg{font-size:.9rem;color:var(--muted,#666);margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere;word-break:normal}
+#gkMsg{font-size:.9rem;color:var(--muted,#666);margin:0 0 14px;white-space:pre-line;overflow-wrap:anywhere;word-break:auto-phrase}
 #gkMsg.err{color:#c0392b}
 .gk-apply{text-align:left;margin-top:6px}
 .gk-lab{display:block;font-size:.85rem;font-weight:700;margin:0 0 6px}
@@ -1036,29 +1063,53 @@ html.gk-inapp-on body{overflow:hidden}
 <script type="module">
 /* ログイン → Firestore を claude.use('db') と同じ形でアプリへ渡す */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
-import { getAuth, GoogleAuthProvider, signInWithPopup, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
-import { getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
+import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
 
-const fb = initializeApp(firebaseConfig);
+// Firebase の住所（web.app）で開いたときは、ログインの受け口も同じ住所にする。
+// 別の住所だと Safari が行き来を制限し、ログインのたびに画面が行き来する（12-11 業者さんの声）
+const SAME = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
+const fb = initializeApp(SAME ? { ...firebaseConfig, authDomain: location.hostname } : firebaseConfig);
 const auth = getAuth(fb);
-const db = getFirestore(fb);
+// 前に読んだ予定を携帯に残し、開いた瞬間に出す（読み直しは後ろで）
+let db;
+try { db = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (e) { db = getFirestore(fb); }
 const $ = (id) => document.getElementById(id);
 const msg = (t, err) => { $("gkMsg").textContent = t; $("gkMsg").className = err ? "err" : ""; };
 const MAP = { events: "gkEvents", notices: "gkNotices", settings: "gkSettings" };
 const clean = (o) => JSON.parse(JSON.stringify(o));
 const wrapDoc = (s) => ({ id: s.id, exists: s.exists(), data: () => s.data(), metadata: s.metadata });
 const wrapQ = (s) => ({ docs: s.docs.map((d) => ({ id: d.id, data: () => d.data() })), metadata: s.metadata });
+// 電波の無い間や、まだ一度もサーバーから読めていない間は保存しない。
+// 携帯に残した古い予定から直した内容が、あとで届いて新しい直しを上書きしたり、
+// 古い知らせが遅れて物件トークへ送られたりするのを防ぐ（12-11 構成確認の指摘）
+let synced = false;
+const seen = (s) => { if (s && s.metadata && !s.metadata.fromCache) synced = true; return s; };
+const guard = (fn) => {
+  if (!synced || navigator.onLine === false) {
+    const e = new Error("電波が戻ってから、もう一度保存してください");
+    e.code = "gk/offline";
+    return Promise.reject(e);
+  }
+  return fn();
+};
+// 中身の変わらない知らせ（つながり直しなど）はアプリへ渡さない。描き直しで入力中の文字が消えないように。
+// ただし最初の1回と、サーバーから初めて届いた1回（読み込み済みの判定に要る）は渡す
+const gate1 = () => { let first = true, server = false, last; return (s, key) => {
+  const toServer = !server && !s.metadata.fromCache; if (toServer) server = true;
+  const ok = first || toServer || key === null || key !== last; first = false; if (key !== null) last = key; return ok; }; };
 const mkDoc = (ref) => ({
-  set: (o) => setDoc(ref, clean(o)),
-  update: (o) => setDoc(ref, clean(o), { merge: true }),
-  delete: () => deleteDoc(ref),
-  onSnapshot: (cb, er) => onSnapshot(ref, (s) => cb(wrapDoc(s)), er),
+  set: (o) => guard(() => setDoc(ref, clean(o))),
+  update: (o) => guard(() => setDoc(ref, clean(o), { merge: true })),
+  delete: () => guard(() => deleteDoc(ref)),
+  onSnapshot: (cb, er) => { const pass = gate1(); return onSnapshot(ref, { includeMetadataChanges: true }, (s) => { if (pass(s, JSON.stringify(s.exists() ? s.data() : null))) cb(wrapDoc(seen(s))); else seen(s); }, er); },
 });
 const mkQ = (q, col) => ({
   orderBy: (f, d) => mkQ(query(q, orderBy(f, d)), col),
   limit: (n) => mkQ(query(q, limit(n)), col),
-  onSnapshot: (cb, er) => onSnapshot(q, (s) => cb(wrapQ(s)), er),
+  onSnapshot: (cb, er) => { const pass = gate1(); return onSnapshot(q, { includeMetadataChanges: true }, (s) => { if (pass(s, s.docChanges().length ? null : "same")) cb(wrapQ(seen(s))); else seen(s); }, er); },
   doc: (id) => mkDoc(doc(col, id)),
 });
 const shim = {
@@ -1067,11 +1118,20 @@ const shim = {
 };
 
 $("gkLogin").addEventListener("click", async () => {
-  try { await signInWithPopup(auth, new GoogleAuthProvider()); }
+  const pv = new GoogleAuthProvider();
+  pv.setCustomParameters({ prompt: "select_account" });
+  try { if (SAME) await signInWithRedirect(auth, pv); else await signInWithPopup(auth, pv); }
   catch (e) { if (e.code !== "auth/popup-closed-by-user") msg("ログインできませんでした（" + e.code + "）", true); }
 });
+if (SAME) getRedirectResult(auth).catch((e) => msg("ログインできませんでした（" + (e.code || e.message) + "）", true));
 
-$("gkOut").addEventListener("click", () => signOut(auth).then(() => location.reload()));
+// ログアウトのときは、携帯に残した予定も消す（共用の携帯・承認を取り消した人に残さない）
+async function logout() {
+  try { await terminate(db); await clearIndexedDbPersistence(db); } catch (e) { /* 消せなくてもログアウトは続ける */ }
+  await signOut(auth);
+  location.reload();
+}
+$("gkOut").addEventListener("click", logout);
 $("gkApplyBtn").addEventListener("click", async () => {
   const u = auth.currentUser; const name = $("gkName").value.trim();
   if (!u) return;
@@ -1098,7 +1158,9 @@ function watchAccess(user) {
 }
 
 onAuthStateChanged(auth, (user) => {
-  if (!user) { $("gkGate").hidden = false; return; }
+  window.__gkAuthKnown = true;
+  // ログインしていないと分かったときだけ、ログインのボタンを出す（開くたびに一瞬出さない 12-11）
+  if (!user) { $("gkGate").hidden = false; $("gkLogin").hidden = false; msg("Google アカウントでログインしてください。\n会社の外の方は、ログインのあと利用の申請をしてください。"); return; }
   if (!/@archigarden\.(net|co\.jp)$/.test(user.email || "")) { watchAccess(user); return; }
   startApp(user);
 });
@@ -1107,7 +1169,8 @@ function startApp(user) {
   if (started) return;
   started = true;
   window.__gkUser = user.email;
-  window.__gkLogout = () => signOut(auth).then(() => location.reload());
+  window.__gkLogout = logout;
+  window.__gkCanSave = () => synced && navigator.onLine !== false;
   onSnapshot(doc(db, "gkRooms", "main"), (s) => {
     window.__GK_ROOMS = (s.exists() && s.data().rooms) || [];
     if (window.__gkRoomsChanged) window.__gkRoomsChanged();
