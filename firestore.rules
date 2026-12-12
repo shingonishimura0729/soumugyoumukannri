@@ -349,21 +349,14 @@ service cloud.firestore {
         || isStaffGk();
       allow delete: if isStaffGk();
     }
+    // 12-12 専用リンク版（Cloudflare）へ切り替えた。古い画面からの書き込みは止め、読むのだけ残す（戻すときはこの直しの前に戻す）
     match /gkEvents/{id} {
       allow get, list: if canGk() || isPcGk();
-      allow create, update: if canGk()
-        && id.size() >= 2 && id.size() <= 64
-        && request.resource.data.keys().size() <= 40
-        && request.resource.data.s is string && request.resource.data.s.size() == 10;
-      allow delete: if canGk();
+      allow write: if false;
     }
     match /gkNotices/{id} {
       allow get, list: if canGk() || isPcGk();
-      allow create: if canGk()
-        && id.size() >= 2 && id.size() <= 64
-        && request.resource.data.keys().size() <= 20
-        && request.resource.data.status == '送信待ち'
-        && request.resource.data.text is string && request.resource.data.text.size() <= 4000;
+      allow create: if false;
       // PC は送った結果だけを書く
       allow update: if isPcGk()
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'sentAt', 'sendError', 'roomTitle']);
@@ -371,8 +364,7 @@ service cloud.firestore {
     }
     match /gkSettings/{id} {
       allow get, list: if canGk() || isPcGk();
-      allow create, update: if canGk() && id == 'main';
-      allow delete: if false;
+      allow write: if false;
     }
     match /gkRooms/{id} {
       allow get, list: if canGk() || isPcGk();
