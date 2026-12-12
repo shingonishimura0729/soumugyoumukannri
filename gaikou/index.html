@@ -451,8 +451,10 @@ function offlineWarn(){S.saveFail='電波';showStatus('保存できませんで�
 /* 保存できたら true。できなければ画面の予定を元に戻して false（保存できたように見せない） */
 async function saveEvent(ev){if(!canSave()){offlineWarn();return false}ev=clone(ev);const prev=S.events.get(ev.id);S.events.set(ev.id,ev);render();if(S.db){try{await S.db.collection('events').doc(ev.id).set(ev)}catch(e){if(prev)S.events.set(ev.id,prev);else S.events.delete(ev.id);render();S.saveFail='予定';S.saveErr=e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':'';if(e&&e.code==='gk/offline')offlineWarn();else if(S.saveErr){showStatus(S.saveErr);toast(S.saveErr,true)}else{showStatus('保存できませんでした：'+(e&&e.message||e.code||'不明')+'。もう一度お試しください。');toast('保存できませんでした。もう一度お試しください。',true)}return false}}return saveOk('予定')}
 async function removeEvent(id){if(!canSave()){offlineWarn();return false}const prev=S.events.get(id);S.events.delete(id);render();if(S.db){try{await S.db.collection('events').doc(id).delete()}catch(e){if(prev)S.events.set(id,prev);render();if(e&&e.code==='gk/offline')offlineWarn();else{const t='削除できませんでした。'+(e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':'もう一度お試しください。');S.saveFail='予定';showStatus(t);toast(t,true)}return false}}return saveOk('予定')}
-async function addNotice(n){if(/^【×他物件/.test(String(n.text||'')))return;if(!canSave())return;n=Object.assign({id:newId('n'),at:new Date().toISOString(),status:'送信待ち'},n);S.notices.unshift(n);S.notices=S.notices.slice(0,150);render();if(S.db){try{await S.db.collection('notices').doc(n.id).set(n)}catch(e){showStatus('送る文を記録できませんでした。')}}}
-async function saveSettings(){render();if(S.db){try{await S.db.doc('settings/main').set(clone(S.settings))}catch(e){S.saveFail='設定';showStatus('設定を保存できませんでした。'+(e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':''));return false}}return saveOk('設定')}
+/* 予定は変わったのに知らせだけ作れなかったとき。黙って捨てず、人が直接知らせられるように出す（12-12 構成確認の指摘）。次の保存では消さない */
+function noticeFail(){const t='予定は変わりましたが、物件トークへの知らせを作れませんでした。トークで直接お知らせください。';S.saveFail='知らせ';showStatus(t);toast(t,true)}
+async function addNotice(n){if(/^【×他物件/.test(String(n.text||'')))return;if(!canSave()){noticeFail();return}n=Object.assign({id:newId('n'),at:new Date().toISOString(),status:'送信待ち'},n);S.notices.unshift(n);S.notices=S.notices.slice(0,150);render();if(S.db){try{await S.db.collection('notices').doc(n.id).set(n)}catch(e){S.notices=S.notices.filter(x=>x.id!==n.id);render();noticeFail()}}}
+async function saveSettings(){render();if(S.db){try{await S.db.doc('settings/main').set(clone(S.settings))}catch(e){const t='設定を保存できませんでした。'+(e&&(e.code==='gk/conflict'||e.code==='gk/refused')?e.message+'。':'');S.saveFail='設定';showStatus(t);toast(t,true);return false}}return saveOk('設定')}
 function mergeSettings(d){
   const base=clone(DEFAULT_SETTINGS);if(!d)return base;
   const out=Object.assign(base,clone(d));
@@ -1064,7 +1066,7 @@ html.gk-inapp-on body{overflow:hidden}
 /* ログイン → Firestore を claude.use('db') と同じ形でアプリへ渡す */
 import { initializeApp } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-app.js";
 import { getAuth, GoogleAuthProvider, signInWithPopup, signInWithRedirect, getRedirectResult, onAuthStateChanged, signOut } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-auth.js";
-import { getFirestore, initializeFirestore, persistentLocalCache, persistentMultipleTabManager, terminate, clearIndexedDbPersistence, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
+import { getFirestore, terminate, clearIndexedDbPersistence, collection, doc, setDoc, deleteDoc, onSnapshot, query, orderBy, limit } from "https://www.gstatic.com/firebasejs/12.9.0/firebase-firestore.js";
 import { firebaseConfig } from "../assets/js/firebase-config.js";
 
 // Firebase の住所（web.app）で開いたときは、ログインの受け口も同じ住所にする。
@@ -1072,10 +1074,9 @@ import { firebaseConfig } from "../assets/js/firebase-config.js";
 const SAME = /\.(web\.app|firebaseapp\.com)$/.test(location.hostname);
 const fb = initializeApp(SAME ? { ...firebaseConfig, authDomain: location.hostname } : firebaseConfig);
 const auth = getAuth(fb);
-// 前に読んだ予定を携帯に残し、開いた瞬間に出す（読み直しは後ろで）
-let db;
-try { db = initializeFirestore(fb, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
-catch (e) { db = getFirestore(fb); }
+// 予定は携帯に残さない。残すと、電波が弱い所で保存してすぐ閉じたとき、
+// 予定だけが「あとで届く待ち」になり、物件トークへの知らせが作られない（12-12 構成確認の指摘）
+const db = getFirestore(fb);
 const $ = (id) => document.getElementById(id);
 const msg = (t, err) => { $("gkMsg").textContent = t; $("gkMsg").className = err ? "err" : ""; };
 const MAP = { events: "gkEvents", notices: "gkNotices", settings: "gkSettings" };
@@ -1083,7 +1084,7 @@ const clean = (o) => JSON.parse(JSON.stringify(o));
 const wrapDoc = (s) => ({ id: s.id, exists: s.exists(), data: () => s.data(), metadata: s.metadata });
 const wrapQ = (s) => ({ docs: s.docs.map((d) => ({ id: d.id, data: () => d.data() })), metadata: s.metadata });
 // 電波の無い間や、まだ一度もサーバーから読めていない間は保存しない。
-// 携帯に残した古い予定から直した内容が、あとで届いて新しい直しを上書きしたり、
+// 古い予定から直した内容が、あとで届いて新しい直しを上書きしたり、
 // 古い知らせが遅れて物件トークへ送られたりするのを防ぐ（12-11 構成確認の指摘）
 let synced = false;
 const seen = (s) => { if (s && s.metadata && !s.metadata.fromCache) synced = true; return s; };
@@ -1125,7 +1126,7 @@ $("gkLogin").addEventListener("click", async () => {
 });
 if (SAME) getRedirectResult(auth).catch((e) => msg("ログインできませんでした（" + (e.code || e.message) + "）", true));
 
-// ログアウトのときは、携帯に残した予定も消す（共用の携帯・承認を取り消した人に残さない）
+// ログアウトのときは、前の版が携帯に残した予定があれば消す（共用の携帯・承認を取り消した人に残さない）
 async function logout() {
   try { await terminate(db); await clearIndexedDbPersistence(db); } catch (e) { /* 消せなくてもログアウトは続ける */ }
   await signOut(auth);
